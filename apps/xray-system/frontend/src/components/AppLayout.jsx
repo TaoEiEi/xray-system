@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, Navigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import Sidebar from './Sidebar'
 import DemoRoleBanner from './DemoRoleBanner'
 
@@ -10,9 +11,17 @@ import DemoRoleBanner from './DemoRoleBanner'
 //   │  (w-64)  │                          │
 //   └──────────┴──────────────────────────┘
 //
+// Task 5 added a soft auth guard: if `user === null` (e.g., after a
+// sidebar logout), redirect to /login. The default AuthContext user
+// is still `doctor` per Q2 (b), so first-visit users see the dashboard
+// immediately — the guard only fires after an explicit logout.
+//
 // Phase 2 will likely keep this shell but drop DemoRoleBanner.
 
 export default function AppLayout() {
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <DemoRoleBanner />
