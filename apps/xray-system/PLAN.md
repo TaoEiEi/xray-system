@@ -15,7 +15,7 @@
 
 **Exit Criteria:**
 - [ ] All 5 key screens built with mock data
-- [ ] Role switching works (front desk / dentist / payroll / admin)
+- [ ] Role switching works (doctor / coordinator / finance)
 - [ ] SLA badges render correctly across statuses
 - [ ] Payment modal functional end-to-end (mocked)
 - [ ] Ready to present to executives
