@@ -1,0 +1,61 @@
+# xray-system — Phased Roadmap
+
+> This file defines the phased implementation plan for the CUSDC X-Ray Tracking & Payroll Reconciliation System.
+> Owned by the Human Architect. Agents read this for sequencing context.
+> Tasks are shaped and executed through MVP-BOARD.md — this file provides the roadmap, not a parallel track.
+
+## 🎯 Current Phase
+**Phase 1: Executive Demo**
+
+---
+
+## Phase 1: Executive Demo
+
+**Goal:** Build a clickable, mock-data-driven demo of all 5 key screens, ready to present to clinic executives for buy-in before backend work begins.
+
+**Exit Criteria:**
+- [ ] All 5 key screens built with mock data
+- [ ] Role switching works (front desk / dentist / payroll / admin)
+- [ ] SLA badges render correctly across statuses
+- [ ] Payment modal functional end-to-end (mocked)
+- [ ] Ready to present to executives
+
+**Tasks:**
+- [ ] Task [N]: [Task name] — [one-line scope]
+
+**Notes:** This phase is presentation-driven. No real database, no auth, no production concerns. Mock data should reflect realistic clinic workflow so executives can make decisions about Phase 2 scope.
+
+---
+
+## Phase 2: Real Backend
+
+**Goal:** Replace mock data with a live FastAPI service backed by the clinic's MS SQL Server (MOR/PCC schemas), with all API endpoints functional.
+
+**Exit Criteria:**
+- [ ] FastAPI + MS SQL Server connected
+- [ ] Real MOR/PCC data flowing through the API
+- [ ] All API endpoints functional
+- [ ] Frontend swapped from mock to real API with no UI regressions
+
+**Tasks:**
+- [ ] Task [N]: [Task name] — [one-line scope]
+
+**Notes:** ODBC Driver for SQL Server required. Schema discovery and read-only access first; writes only after read paths are stable. Authentication design deferred to Phase 3 unless executives mandate earlier.
+
+---
+
+## Phase 3: Production Deploy
+
+**Goal:** Deploy the system on the clinic's Windows Server, onboard real user accounts, and validate with real staff in production conditions.
+
+**Exit Criteria:**
+- [ ] Deployed on clinic Windows Server
+- [ ] Real user accounts created and tested
+- [ ] ODBC Driver installed and verified
+- [ ] Tested with real staff (front desk, dentists, payroll, admin)
+- [ ] Rollback plan documented
+
+**Tasks:**
+- [ ] Task [N]: [Task name] — [one-line scope]
+
+**Notes:** Windows Server deployment is the highest-risk step — coordinate with clinic IT for firewall, service accounts, and ODBC driver installation. Run parallel with existing process for at least one payroll cycle before cutover.
