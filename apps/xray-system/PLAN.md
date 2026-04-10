@@ -22,6 +22,7 @@
 
 **Tasks:**
 - [x] Task 2: Scaffold Phase 1 frontend project — Stand up Vite + React 19 + Tailwind v4 + Router foundation
+- [x] Task 3: Generate design system and apply Tailwind theme tokens — Sky-blue + amber palette, IBM Plex Sans Thai, semantic SLA colors
 - [ ] Task [N]: [Task name] — [one-line scope]
 
 **Notes:** This phase is presentation-driven. No real database, no auth, no production concerns. Mock data should reflect realistic clinic workflow so executives can make decisions about Phase 2 scope.
