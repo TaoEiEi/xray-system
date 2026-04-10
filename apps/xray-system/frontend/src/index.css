@@ -1,1 +1,36 @@
 @import "tailwindcss";
+
+@theme {
+  /* ── Colors (semantic Tier 2 tokens) ─────────────────── */
+  /* Skill-recommended base palette (unchanged) */
+  --color-primary: #0ea5e9;              /* sky-500  — main brand */
+  --color-primary-foreground: #ffffff;   /* white text on primary fill */
+  --color-secondary: #38bdf8;            /* sky-400  — secondary accent */
+  --color-cta: #fbbf24;                  /* amber-400 — call-to-action */
+  --color-cta-foreground: #0c4a6e;       /* sky-900 text on CTA */
+  --color-background: #f0f9ff;           /* sky-50   — page surface */
+  --color-foreground: #0c4a6e;           /* sky-900  — primary text */
+
+  /* Phase 1 deviations (documented in MASTER.md → Phase 1 Deviations §2) */
+  --color-muted: #e0f2fe;                /* sky-100   — subdued surfaces */
+  --color-muted-foreground: #475569;     /* slate-600 — secondary text */
+  --color-border: #e2e8f0;               /* slate-200 — borders */
+  --color-success: #16a34a;              /* green-600 — SLA "On Track" / "Verified" */
+  --color-warning: #f59e0b;              /* amber-500 — SLA "Warning" (5–7 day aging) */
+  --color-destructive: #dc2626;          /* red-600   — SLA "Overdue" (>7 day aging) */
+
+  /* ── Typography (Q1 substitution: IBM Plex Sans Thai for both) ── */
+  --font-sans: "IBM Plex Sans Thai", "IBM Plex Sans", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Thai", "IBM Plex Sans", system-ui, sans-serif;
+
+  /* ── Radii (from MASTER.md component specs) ──────────── */
+  --radius-sm: 0.5rem;                   /* 8px  — buttons, inputs */
+  --radius-md: 0.75rem;                  /* 12px — cards */
+  --radius-lg: 1rem;                     /* 16px — modals */
+
+  /* ── Shadows (verbatim from MASTER.md) ───────────────── */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
+}

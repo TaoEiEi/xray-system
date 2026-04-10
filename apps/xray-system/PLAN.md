@@ -21,6 +21,7 @@
 - [ ] Ready to present to executives
 
 **Tasks:**
+- [x] Task 2: Scaffold Phase 1 frontend project — Stand up Vite + React 19 + Tailwind v4 + Router foundation
 - [ ] Task [N]: [Task name] — [one-line scope]
 
 **Notes:** This phase is presentation-driven. No real database, no auth, no production concerns. Mock data should reflect realistic clinic workflow so executives can make decisions about Phase 2 scope.
