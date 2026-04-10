@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import AppLayout from './components/AppLayout'
 import LoginPage from './pages/LoginPage'
 import { DoctorTodo, DoctorVerified, DoctorUnmatched } from './pages/DoctorPage'
+import { CoordinatorCases, CoordinatorUnmatched } from './pages/CoordinatorPage'
 import { getRoleLanding } from './utils/routes'
 
 function IndexRedirect() {
@@ -22,6 +23,8 @@ export default function App() {
             <Route path="/doctor/todo" element={<DoctorTodo />} />
             <Route path="/doctor/verified" element={<DoctorVerified />} />
             <Route path="/doctor/unmatched" element={<DoctorUnmatched />} />
+            <Route path="/coordinator/cases" element={<CoordinatorCases />} />
+            <Route path="/coordinator/unmatched" element={<CoordinatorUnmatched />} />
           </Route>
         </Routes>
       </BrowserRouter>

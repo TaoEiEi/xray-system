@@ -14,9 +14,9 @@
 **Goal:** Build a clickable, mock-data-driven demo of all 5 key screens, ready to present to clinic executives for buy-in before backend work begins.
 
 **Exit Criteria:**
-- [ ] All 5 key screens built with mock data
+- [ ] All 5 key screens built with mock data *(2/5: Login + Doctor)*
 - [ ] Role switching works (doctor / coordinator / finance)
-- [ ] SLA badges render correctly across statuses
+- [x] SLA badges render correctly across statuses
 - [ ] Payment modal functional end-to-end (mocked)
 - [ ] Ready to present to executives
 
@@ -24,6 +24,7 @@
 - [x] Task 2: Scaffold Phase 1 frontend project — Stand up Vite + React 19 + Tailwind v4 + Router foundation
 - [x] Task 3: Generate design system and apply Tailwind theme tokens — Sky-blue + amber palette, IBM Plex Sans Thai, semantic SLA colors
 - [x] Task 4: Mock data, AuthContext, and shared layout chrome — 40-case fixture, role context, Sidebar, amber DEMO MODE banner
+- [x] Task 5: Login page + Doctor screens (To-Do / Verified / Unmatched) with shared CasesTable + SLABadge — First screens landing; Thai SLA badges tick the first exit criterion
 - [ ] Task [N]: [Task name] — [one-line scope]
 
 **Notes:** This phase is presentation-driven. No real database, no auth, no production concerns. Mock data should reflect realistic clinic workflow so executives can make decisions about Phase 2 scope.
