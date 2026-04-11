@@ -45,33 +45,37 @@ export function FinancePayroll() {
     <section>
       <SummaryHeader title="เงินเดือนแพทย์" subtitle={subtitle} />
 
-      {/* KPI row */}
-      <div className="mb-6 grid grid-cols-3 gap-4">
-        <div className="rounded-md border border-border bg-background p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            จำนวนรายการ
-          </p>
-          <p className="mt-1 font-display text-2xl font-semibold text-foreground">
-            {records.length}
-          </p>
+      {/* KPI row — hidden on empty state so we don't show 0/0/0 after
+          a successful payment; the table's empty-state message carries
+          the "done" signal on its own. */}
+      {records.length > 0 && (
+        <div className="mb-6 grid grid-cols-3 gap-4">
+          <div className="rounded-md border border-border bg-background p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              จำนวนรายการ
+            </p>
+            <p className="mt-1 font-display text-2xl font-semibold text-foreground">
+              {records.length}
+            </p>
+          </div>
+          <div className="rounded-md border border-border bg-background p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              ยอดรวมที่เรียกเก็บ
+            </p>
+            <p className="mt-1 font-display text-2xl font-semibold text-foreground">
+              ฿{thaiNumber.format(totalAmount)}
+            </p>
+          </div>
+          <div className="rounded-md border border-border bg-muted p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              ค่าตอบแทนแพทย์ (20%)
+            </p>
+            <p className="mt-1 font-display text-2xl font-bold text-primary">
+              ฿{thaiNumber.format(totalFee)}
+            </p>
+          </div>
         </div>
-        <div className="rounded-md border border-border bg-background p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            ยอดรวมที่เรียกเก็บ
-          </p>
-          <p className="mt-1 font-display text-2xl font-semibold text-foreground">
-            ฿{thaiNumber.format(totalAmount)}
-          </p>
-        </div>
-        <div className="rounded-md border border-border bg-muted p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            ค่าตอบแทนแพทย์ (20%)
-          </p>
-          <p className="mt-1 font-display text-2xl font-bold text-primary">
-            ฿{thaiNumber.format(totalFee)}
-          </p>
-        </div>
-      </div>
+      )}
 
       <CasesTable
         cases={records}
