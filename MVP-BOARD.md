@@ -1,5 +1,5 @@
 # xray-system MVP Board
-_Last flushed: 2026-04-10 | 0 items archived total_ | _Next Task ID: 7_
+_Last flushed: 2026-04-10 | 0 items archived total_ | _Next Task ID: 8_
 
 This board is the absolute **Single Source of Truth** for current development.
 **WIP LIMIT: 2** (Strictly enforced)
@@ -12,49 +12,52 @@ This board is the absolute **Single Source of Truth** for current development.
 
 ### In Progress
 
-#### Task 6: Coordinator screens (All Cases + Unmatched) reusing CasesTable and SLABadge
+#### Task 7: Finance screens (Payroll Preview + Payment History) + PaymentContext + interactive PaymentModal with mocked atomic execution
 **Type:** Implementation
 **Assigned:** AI Implementor (Claude)
 **Planet:** xray-system
 
 **Problem:**
-Coordinator role's sidebar nav links point to `/coordinator/cases` and `/coordinator/unmatched`, but no route components are mounted at those paths. Clicking the sidebar links while in coordinator role returns 404 (blank `<main>`). Phase 1 exit criteria "All 5 key screens built" and "Role switching works" both need Coordinator screens to advance.
+Finance role's sidebar links currently all 404. Without Finance screens, the Phase 1 demo can't show the payroll workflow, the Payment Modal can't demonstrate atomic execution, and the executive audience can't see the financial reconciliation story. Three exit criteria are blocked: "All 5 screens built", "Role switching works", and "Payment modal functional end-to-end".
 
 **Solution:**
-1. Create `src/pages/CoordinatorPage.jsx` with 2 named exports (CoordinatorCases, CoordinatorUnmatched). File-local selectors `getCoordinatorCases` / `getCoordinatorUnmatched`, urgency-sort helper `sortBySlaUrgency` (Q2 (b): Overdue → Warning → On Track → Completed, tiebreak registed_date ASC), `sortUnmatched` (source group then date DESC), `countBySla`, and a file-local `SummaryHeader` duplicated from DoctorPage (extraction to shared component deferred to Task 7 per three-strikes rule).
-2. CoordinatorCases renders 36 cases sorted by urgency with Thai summary subtitle "รวม N · เกินกำหนด X · เตือน Y · ตรงเวลา Z · เสร็จสิ้น W"; reuses CasesTable with showDoctorColumn default true.
-3. CoordinatorUnmatched renders 4 cases sorted by source group with MOR/PCC breakdown subtitle; reuses CasesTable with showUnmatchedSourceColumn.
-4. Update `src/App.jsx` — add `/coordinator/cases` and `/coordinator/unmatched` routes inside the AppLayout layout route. No IndexRedirect changes.
-5. Update `src/components/DemoRoleBanner.jsx` per Q3 (a): add `useNavigate` + `getRoleLanding` and navigate to the new role's landing when a role pill is clicked, so switching roles auto-lands on the right screen (fixes Task 5 quirk where switching only updated auth state, not URL).
-6. Verify: build / lint / dev server smoke test (role-switch to coordinator via banner now auto-navigates, sidebar shows 2 coordinator links, clicking renders 36 sorted cases and 4 unmatched, Overdue cases at top).
-7. Update `apps/xray-system/PLAN.md` — tick Task 6; update "All 5 key screens built" annotation 2/5 → 3/5. Role switching exit criterion remains unticked (Finance routes still 404).
-8. Update MVP-BOARD.md per standard closure.
+1. Extract `src/components/SummaryHeader.jsx` from file-local copies in DoctorPage + CoordinatorPage (Q5 (a) three-strikes met).
+2. Create `src/mocks/paymentBatches.js` with one static historical batch matching Payment_Audit_Log shape (Q1 (a)).
+3. Create `src/context/PaymentContext.jsx` — session-scoped state overlay on cases.js with `isCasePaid`, `getUnpaidVerifiedCases`, `getAllBatches`, `executePayment`. Mirrors spec API surface for Phase 2 swap.
+4. Create `src/components/PaymentModal.jsx` — 3-phase modal (confirm/executing/success) with ESC + overlay-click close, doctor breakdown, 800 ms simulated delay, Thai labels. Success-only per Q2 (a).
+5. Create `src/pages/FinancePage.jsx` with 2 exports: FinancePayroll (with KPI row + CasesTable + Execute button + modal trigger) and FinanceHistory (inline batches table with SUCCESS/FAILED pill). CURRENT_BILLING_MONTH hardcoded to '2026-04' per Q3 (a).
+6. Update `src/App.jsx` — wrap with PaymentProvider, add 4 finance routes; `/finance/cases` and `/finance/unmatched` reuse CoordinatorCases/CoordinatorUnmatched directly per Q4 (a).
+7. Update `src/pages/DoctorPage.jsx` and `src/pages/CoordinatorPage.jsx` — remove local SummaryHeader, add import from `../components/SummaryHeader`.
+8. Verify: build / lint / dev server smoke test (finance role login, Payroll Preview shows 8 unpaid verified, Execute button triggers modal, modal shows doctor breakdown, confirm → spinner → success → preview empties → history shows new batch + static batch).
+9. Update PLAN.md — tick Task 7 + tick 3 exit criteria (screens 5/5, role switching, payment modal). Update MVP-BOARD.md per closure.
 
 **Rabbit Holes:**
-- No interactive filter UI (Q1 (c) summary + sort sufficient).
-- No touching DoctorPage, CasesTable, SLABadge, or mocks/cases.js.
-- No SummaryHeader extraction — file-local copy; Task 7 call.
-- No selectors in mocks/cases.js — file-local.
-- No StatusBadge / A/S/R/V.
-- No export/print/CSV/PDF.
-- No coordinator write actions.
-- No new dependencies.
-- No new @theme tokens.
-- No AppLayout changes.
-- No date libraries.
+- No mutation of cases.js — use PaymentContext state overlay.
+- No failure simulation in modal (Q2 (a) success-only).
+- No billing month selector (Q3 (a) hardcoded).
+- No FinanceCases / FinanceUnmatched files (Q4 (a) direct reuse).
+- No paid_by field added to cases.js.
+- No localStorage persistence of PaymentContext.
+- No new design tokens.
+- No new npm dependencies.
+- No changes to CasesTable, SLABadge, Sidebar, AppLayout, AuthContext, mocks/cases.js, mocks/users.js, utils/routes.js, DemoRoleBanner.
+- No focus trap / aria-live on modal (ESC + overlay click + aria-modal sufficient).
+- No createPortal (inline render is fine).
+- No real atomic state machine (React batch update = atomic enough for demo).
+- No StatusBadge for batch status pill (inline since single consumer).
+- No print/export actions.
+- No drill-down navigation from batch rows.
 - No mobile responsive work.
 
 **No-Gos:**
-- No Finance screens, Payment Modal, Payment History.
-- No backend, real auth, tests, Storybook, TypeScript.
-- No new npm dependencies.
-- No new @theme tokens.
-- No changes to Task 5 files except `src/components/DemoRoleBanner.jsx` (Q3 (a) one-handler change).
-- No changes to mock data.
+- No real auth, JWT, backend, API, DB, tests, Storybook, TypeScript.
+- No failure simulation.
+- No new dependencies or tokens.
+- No changes outside listed files.
 - No CI/CD, Docker changes.
-- No edits outside `apps/xray-system/frontend/src/{App.jsx, pages/CoordinatorPage.jsx (new), components/DemoRoleBanner.jsx (Q3)}`, `apps/xray-system/PLAN.md`, `MVP-BOARD.md`.
 
 ### Done
+- [x] Task 6: Coordinator screens (All Cases + Unmatched) reusing CasesTable and SLABadge [PAIR][IMP] | [xray-system] | 2026-04-10 | Third role's screens landing with 36 cases sorted by urgency (Overdue first) and 4 unmatched across all doctors; also includes one-line DemoRoleBanner auto-navigate fix so role pills land on the right screen during live demos; zero CSS bundle growth proves the Task 5 component reuse pattern
 - [x] Task 5: Login page + Doctor screens (To-Do / Verified / Unmatched) with shared CasesTable + SLABadge [PAIR][IMP] | [xray-system] | 2026-04-10 | First Phase 1 screens — Login + 3 Doctor tabs with reusable CasesTable and Thai SLA badge pills (ตรงเวลา/เตือน/เกินกำหนด/เสร็จสิ้น); ticks the "SLA badges render correctly across statuses" exit criterion, the first exit criterion met in Phase 1
 - [x] Task 4: Mock data, AuthContext, and shared layout chrome (Sidebar + demo role switcher) [PAIR][IMP] | [xray-system] | 2026-04-10 | Foundation pieces (40-case mock fixture, AuthContext with localStorage role persistence, role-aware Sidebar, amber DEMO MODE banner) so Phase 1 screen tasks 5–8 can drop content into a verified layout slot
 - [x] Task 3: Generate design system and apply Tailwind theme tokens [PAIR][IMP] | [xray-system] | 2026-04-10 | Lock sky-blue + amber palette and IBM Plex Sans Thai (Latin+Thai) into Tailwind v4 @theme as semantic tokens so all Phase 1 screens consume one design vocabulary

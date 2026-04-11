@@ -1,5 +1,6 @@
 import { CASES } from '../mocks/cases'
 import CasesTable from '../components/CasesTable'
+import SummaryHeader from '../components/SummaryHeader'
 
 // Coordinator sees ALL doctors' cases — no doctor_code filter.
 // File-local selectors follow Task 4's rule: each screen task adds
@@ -53,19 +54,6 @@ function countBySla(cases) {
       return acc
     },
     { onTrack: 0, warning: 0, overdue: 0, completed: 0 }
-  )
-}
-
-// File-local SummaryHeader duplicated from DoctorPage.jsx. Extraction
-// to src/components/SummaryHeader.jsx is deferred until Task 7's
-// FinancePage.jsx becomes a third consumer — at that point the
-// three-strikes rule justifies moving it to a shared component.
-function SummaryHeader({ title, subtitle }) {
-  return (
-    <header className="mb-6">
-      <h1 className="font-display text-2xl font-semibold text-foreground">{title}</h1>
-      {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
-    </header>
   )
 }
 

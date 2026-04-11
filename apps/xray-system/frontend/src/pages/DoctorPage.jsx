@@ -1,6 +1,7 @@
 import { useAuth } from '../context/AuthContext'
 import { CASES } from '../mocks/cases'
 import CasesTable from '../components/CasesTable'
+import SummaryHeader from '../components/SummaryHeader'
 
 // Three route-driven components sharing the doctor data slice.
 // File-local selector functions keep the filtering logic auditable
@@ -23,15 +24,6 @@ function getDoctorVerifiedCases(cases, doctorCode) {
 
 function getDoctorUnmatchedCases(cases, doctorCode) {
   return cases.filter((c) => c.doctor_xray_code === doctorCode && c.unmatched_source)
-}
-
-function SummaryHeader({ title, subtitle }) {
-  return (
-    <header className="mb-6">
-      <h1 className="font-display text-2xl font-semibold text-foreground">{title}</h1>
-      {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
-    </header>
-  )
 }
 
 export function DoctorTodo() {

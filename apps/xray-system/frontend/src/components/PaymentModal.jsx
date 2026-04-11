@@ -1,0 +1,213 @@
+import { useEffect, useState } from 'react'
+import { Loader2, CheckCircle2 } from 'lucide-react'
+import { usePayment } from '../context/PaymentContext'
+
+// Payment confirmation modal with mocked atomic execution.
+//
+// Three phases per Task 7 Q2 (a) success-only resolution:
+//   'confirm'   - shows summary + doctor breakdown + confirm/cancel
+//   'executing' - shows spinner for 800ms (simulated DB round-trip)
+//   'success'   - shows batch_id + totals + close button
+//
+// The try/catch around executePayment is defensive only; Phase 1's
+// happy path cannot reach the failure branch because all pre-flight
+// checks (duplicate, already-paid) are guaranteed to pass for records
+// returned by getUnpaidVerifiedCases(). Phase 2 will add a proper
+// 'error' phase with retry UX when real API failures are possible.
+//
+// The parent (FinancePayroll) conditionally mounts this component on
+// open, so each open is a fresh mount with fresh state — no explicit
+// reset effect is needed.
+
+const thaiNumber = new Intl.NumberFormat('th-TH')
+
+function groupByDoctor(records) {
+  const map = new Map()
+  for (const r of records) {
+    const key = r.doctor_name
+    if (!map.has(key)) {
+      map.set(key, { doctor_name: key, count: 0, total_fee: 0 })
+    }
+    const entry = map.get(key)
+    entry.count += 1
+    entry.total_fee += r.doctor_fee_20
+  }
+  return Array.from(map.values()).sort((a, b) =>
+    a.doctor_name.localeCompare(b.doctor_name)
+  )
+}
+
+export default function PaymentModal({ onClose, records, billingMonth, executedBy }) {
+  const { executePayment } = usePayment()
+  const [phase, setPhase] = useState('confirm')
+  const [batch, setBatch] = useState(null)
+
+  // ESC key closes the modal in confirm phase only (not during
+  // executing or success). Re-binds whenever phase changes so the
+  // Escape handler always sees the current phase value.
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Escape' && phase === 'confirm') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [phase, onClose])
+
+  const totalAmount = records.reduce((sum, r) => sum + r.price, 0)
+  const totalFee = records.reduce((sum, r) => sum + r.doctor_fee_20, 0)
+  const byDoctor = groupByDoctor(records)
+
+  const handleConfirm = () => {
+    setPhase('executing')
+    // Simulated DB round-trip — run the state mutation AFTER the
+    // spinner has been visible for a beat so the UX feels real.
+    setTimeout(() => {
+      try {
+        const result = executePayment({ records, billingMonth, executedBy })
+        setBatch(result)
+        setPhase('success')
+      } catch (err) {
+        // Defensive only — Phase 1 happy path never lands here.
+        console.error('Payment failed:', err)
+        onClose()
+      }
+    }, 800)
+  }
+
+  const handleOverlayClick = (e) => {
+    if (e.target === e.currentTarget && phase === 'confirm') {
+      onClose()
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onClick={handleOverlayClick}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payment-modal-title"
+        className="w-full max-w-lg rounded-lg border border-border bg-background p-8 shadow-xl"
+      >
+        {phase === 'confirm' && (
+          <>
+            <h2
+              id="payment-modal-title"
+              className="mb-4 font-display text-xl font-semibold text-foreground"
+            >
+              ยืนยันการจ่ายเงิน
+            </h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              คุณต้องการจ่ายค่าตอบแทนแพทย์สำหรับรอบบิล{' '}
+              <span className="font-semibold text-foreground">{billingMonth}</span> หรือไม่?
+            </p>
+
+            <div className="mb-4 rounded-md bg-muted p-4">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">จำนวนรายการ</span>
+                <span className="font-semibold text-foreground">{records.length}</span>
+              </div>
+              <div className="mt-1 flex justify-between text-sm">
+                <span className="text-muted-foreground">ยอดรวมที่เรียกเก็บ</span>
+                <span className="font-semibold text-foreground">
+                  ฿{thaiNumber.format(totalAmount)}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+                <span className="text-sm text-muted-foreground">ค่าตอบแทนแพทย์ (20%)</span>
+                <span className="font-display text-lg font-bold text-primary">
+                  ฿{thaiNumber.format(totalFee)}
+                </span>
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                แยกตามแพทย์
+              </p>
+              <div className="divide-y divide-border rounded-md border border-border">
+                {byDoctor.map((d) => (
+                  <div
+                    key={d.doctor_name}
+                    className="flex items-center justify-between px-3 py-2 text-sm"
+                  >
+                    <span className="font-medium text-foreground">{d.doctor_name}</span>
+                    <span className="text-muted-foreground">
+                      {d.count} รายการ · ฿{thaiNumber.format(d.total_fee)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 cursor-pointer rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition-colors duration-200 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                className="flex-1 cursor-pointer rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                ยืนยัน
+              </button>
+            </div>
+          </>
+        )}
+
+        {phase === 'executing' && (
+          <div className="flex flex-col items-center gap-4 py-8">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            <p className="text-sm font-medium text-foreground">กำลังดำเนินการ...</p>
+          </div>
+        )}
+
+        {phase === 'success' && batch && (
+          <div className="flex flex-col items-center gap-4">
+            <CheckCircle2 className="h-12 w-12 text-success" />
+            <h2 className="font-display text-xl font-semibold text-foreground">
+              จ่ายเงินเรียบร้อยแล้ว
+            </h2>
+            <div className="w-full rounded-md bg-muted p-4 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Batch ID</span>
+                <code className="rounded bg-background px-1.5 py-0.5 text-xs text-foreground">
+                  {batch.batch_id}
+                </code>
+              </div>
+              <div className="mt-1 flex justify-between">
+                <span className="text-muted-foreground">รอบบิล</span>
+                <span className="font-semibold text-foreground">{batch.billing_month}</span>
+              </div>
+              <div className="mt-1 flex justify-between">
+                <span className="text-muted-foreground">จำนวนรายการ</span>
+                <span className="font-semibold text-foreground">{batch.total_records}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+                <span className="text-muted-foreground">ค่าตอบแทนรวม</span>
+                <span className="font-display text-lg font-bold text-primary">
+                  ฿{thaiNumber.format(batch.total_fee)}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full cursor-pointer rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              ปิด
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
