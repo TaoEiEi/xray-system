@@ -8,7 +8,7 @@
 
 const STATUS_CONFIG = {
   'On Track': {
-    label: 'ตรงเวลา',
+    label: 'ปกติ',
     className: 'bg-success text-white',
   },
   Warning: {
@@ -16,7 +16,7 @@ const STATUS_CONFIG = {
     className: 'bg-warning text-white',
   },
   Overdue: {
-    label: 'เกินกำหนด',
+    label: 'ล่าช้า',
     className: 'bg-destructive text-white',
   },
   Completed: {

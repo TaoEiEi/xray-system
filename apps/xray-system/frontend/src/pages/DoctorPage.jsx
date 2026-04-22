@@ -40,7 +40,7 @@ export function DoctorTodo() {
     { onTrack: 0, warning: 0, overdue: 0 }
   )
 
-  const subtitle = `รวม ${cases.length} รายการ · ตรงเวลา ${counts.onTrack} · เตือน ${counts.warning} · เกินกำหนด ${counts.overdue}`
+  const subtitle = `รวม ${cases.length} รายการ · ปกติ ${counts.onTrack} · เตือน ${counts.warning} · ล่าช้า ${counts.overdue}`
 
   return (
     <section>

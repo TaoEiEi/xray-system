@@ -45,7 +45,7 @@ The Phase 1 demo shows one web application that solves all three problems with m
 ### Talking points
 - **Point to the yellow banner.** "This yellow bar is DEMO MODE — it only exists in Phase 1 so we can switch roles during the demo without re-logging-in. In the real system, the dentist just logs in with their email."
 - **Point to the sidebar.** "Logo at the top, role-aware navigation in the middle, current user card at the bottom. Notice the Thai labels — the UI is bilingual by design. IBM Plex Sans Thai handles both Latin and Thai script in one coherent typeface."
-- **Point to the SLA badges in the table.** "Four status colors: green ตรงเวลา (on track), amber เตือน (warning), red เกินกำหนด (overdue), and blue เสร็จสิ้น (completed). The clinic's SLA is 7 days from registration to verification."
+- **Point to the SLA badges in the table.** "Four status colors: green ปกติ (normal / on track), amber เตือน (warning), red ล่าช้า (late / overdue), and blue เสร็จสิ้น (completed). The clinic's SLA is 7 days from registration to verification."
 - **Click ตรวจแล้ว (Verified) in the sidebar.** "These are cases Dr. Somchai has already verified — they're waiting for the payroll batch."
 - **Click ไม่ตรงกัน (Unmatched) in the sidebar.** "One unmatched case for this doctor — the billing system has a charge but the clinical system has no matching verification. Dr. Somchai flags it for the coordinator to chase."
 

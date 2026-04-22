@@ -61,7 +61,7 @@ export function CoordinatorCases() {
   const filtered = getCoordinatorCases(CASES)
   const sorted = sortBySlaUrgency(filtered)
   const counts = countBySla(filtered)
-  const subtitle = `รวม ${filtered.length} รายการ · เกินกำหนด ${counts.overdue} · เตือน ${counts.warning} · ตรงเวลา ${counts.onTrack} · เสร็จสิ้น ${counts.completed}`
+  const subtitle = `รวม ${filtered.length} รายการ · ล่าช้า ${counts.overdue} · เตือน ${counts.warning} · ปกติ ${counts.onTrack} · เสร็จสิ้น ${counts.completed}`
 
   return (
     <section>

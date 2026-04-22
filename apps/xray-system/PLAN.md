@@ -18,7 +18,7 @@
 - [x] Role switching works (doctor / coordinator / finance)
 - [x] SLA badges render correctly across statuses
 - [x] Payment modal functional end-to-end (mocked)
-- [ ] Ready to present to executives
+- [x] Ready to present to executives
 
 **Tasks:**
 - [x] Task 2: Scaffold Phase 1 frontend project — Stand up Vite + React 19 + Tailwind v4 + Router foundation
@@ -27,7 +27,9 @@
 - [x] Task 5: Login page + Doctor screens (To-Do / Verified / Unmatched) with shared CasesTable + SLABadge — First screens landing; Thai SLA badges tick the first exit criterion
 - [x] Task 6: Coordinator screens (All Cases + Unmatched) reusing CasesTable and SLABadge — Third role's screens with urgency sort; DemoRoleBanner auto-nav fix; zero CSS bundle growth proves reuse pattern
 - [x] Task 7: Finance screens (Payroll Preview + Payment History) + PaymentContext + interactive PaymentModal — Phase 1 screens close at 5/5; ticks 3 exit criteria (screens, role switching, payment modal)
-- [ ] Task [N]: [Task name] — [one-line scope]
+- [x] Task 8: Phase 1 polish pass, DEMO.md presenter script, root README, favicon, FinancePayroll empty-state polish, and CHANGELOG flush — Phase 1 closes at 5/5; ticks the final "Ready to present to executives" exit criterion
+
+**Phase 1 Status:** ✅ Complete (2026-04-11). All 5 exit criteria ticked. Ready for Phase 2 shaping.
 
 **Notes:** This phase is presentation-driven. No real database, no auth, no production concerns. Mock data should reflect realistic clinic workflow so executives can make decisions about Phase 2 scope.
 

@@ -104,7 +104,7 @@ See [`apps/xray-system/DEMO.md`](apps/xray-system/DEMO.md) for the full presente
 
 - [x] All 5 key screens built with mock data (Login, Doctor, Coordinator, Finance Payroll, Finance Payment Modal)
 - [x] Role switching works (doctor / coordinator / finance)
-- [x] SLA badges render correctly across statuses (ตรงเวลา / เตือน / เกินกำหนด / เสร็จสิ้น)
+- [x] SLA badges render correctly across statuses (ปกติ / เตือน / ล่าช้า / เสร็จสิ้น)
 - [x] Payment modal functional end-to-end (mocked atomic execution)
 - [x] Ready to present to executives (demo script + polish pass complete)
 

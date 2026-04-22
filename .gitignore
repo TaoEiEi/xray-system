@@ -1,0 +1,45 @@
+# ── AI harness / local agent state ───────────────────────────────
+.claude/
+.aider*
+CLAUDE.local.md
+
+# ── OS / editor cruft ────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Secrets & env files (Phase 2 will bring .env) ────────────────
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets/
+credentials/
+
+# ── Python (Phase 2 FastAPI is coming) ───────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── Database / data artifacts ────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.dump
+
+# ── Logs ─────────────────────────────────────────────────────────
+logs/
+*.log
