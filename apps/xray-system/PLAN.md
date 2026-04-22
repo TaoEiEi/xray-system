@@ -5,7 +5,7 @@
 > Tasks are shaped and executed through MVP-BOARD.md — this file provides the roadmap, not a parallel track.
 
 ## 🎯 Current Phase
-**Phase 1: Executive Demo**
+**Phase 2: Real Backend**
 
 ---
 
@@ -45,10 +45,14 @@
 - [ ] All API endpoints functional
 - [ ] Frontend swapped from mock to real API with no UI regressions
 
-**Tasks:**
-- [ ] Task [N]: [Task name] — [one-line scope]
+**Target:** Usable by clinic staff for real Phase 2 workflow by ~2026-05-02 (10-day window from 2026-04-22).
 
-**Notes:** ODBC Driver for SQL Server required. Schema discovery and read-only access first; writes only after read paths are stable. Authentication design deferred to Phase 3 unless executives mandate earlier.
+**Tasks:**
+- [ ] Task 9: VPN systemd service + ODBC stack install + DB connectivity smoke test (MVP) — Promote openfortivpn to systemd, install ODBC Driver 17 + uv/pyodbc at `apps/xray-system/backend/`, smoke test `SELECT @@VERSION` on both DBs, 1-page `docs/ops/vpn-recovery.md` runbook. MVP-scoped; observability polish deferred to Phase 3.
+- [ ] Task 10: Backend scaffolding — FastAPI skeleton at `apps/xray-system/backend/`, config/env loading (pydantic-settings), both MOR + PCC DB engines, first `/health` + `/api/auth/login` endpoints.
+- [ ] Task 11: First vertical slice — One screen (likely Doctor To-Do) backed by real MOR + PCC data end-to-end; frontend swaps mock → real API for that one route.
+
+**Notes:** ODBC Driver for SQL Server required. Spec queries validated against live DBs on 2026-04-22 (see `docs/research/phase2/spec-validation-2026-04-22.md`). Read paths first; writes only after read is stable. Auth design: mock-compatible for the 10-day window, proper JWT deferred until after first vertical slice is proven. Shared-credential posture (CUSDC/1234 VPN, sa/sysadmin on dentdms) accepted for Phase 2 — clinic IT escalation deferred.
 
 ---
 

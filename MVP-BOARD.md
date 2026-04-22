@@ -11,6 +11,7 @@ This board is the absolute **Single Source of Truth** for current development.
 ### Backlog (Shaped)
 
 ### In Progress
+- [ ] Task 9: VPN systemd service, ODBC stack install, DB connectivity smoke test (MVP) [PAIR][IMP] | [xray-system] | shaped 2026-04-22 | First Phase 2 task — promote openfortivpn to systemd (basic Restart=on-failure, survives reboot), install ODBC Driver 17 + unixodbc + uv-managed pyodbc at `apps/xray-system/backend/`, smoke test `SELECT @@VERSION` + identity check on both DBs from the venv, `.env.example` with commented variables, 1-page `docs/ops/vpn-recovery.md` runbook for credential-failure recovery, `PLAN.md` updates. MVP-scoped: rate-limit policy, healthcheck timer, gitleaks pre-commit, infra/ IaC, and production-gaps ledger all consciously deferred to Phase 3. Driven by the 10-day window (target ~2026-05-02) for real usable Phase 2.
 
 ### Done
 - [x] Task 8: Phase 1 polish pass, DEMO.md presenter script, root README refresh, favicon, FinancePayroll empty-state polish, and CHANGELOG flush to close Phase 1 [PAIR][IMP] | [xray-system] | 2026-04-11 | Phase 1 closes at 5/5 exit criteria with a 191-line 6-act DEMO.md presenter script, project-specific README, 475-byte stethoscope favicon (down from 9,522-byte Vite default), empty-state KPI polish on FinancePayroll, and the Rule 16 proactive flush archiving Tasks 1–5 to CHANGELOG.md
