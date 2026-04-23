@@ -33,6 +33,35 @@ CREATE TABLE IF NOT EXISTS user_credentials (
     created_at        TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_login_at     TEXT
 );
+
+-- Task 13: payment history + batches.
+-- UNIQUE(match_key) on payment_history is the structural double-pay
+-- guard — even concurrent admins cannot cause a case to be paid twice
+-- because the second INSERT fails the unique constraint and rolls back
+-- the whole transaction.
+
+CREATE TABLE IF NOT EXISTS payment_batches (
+    batch_id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    billing_month     TEXT    NOT NULL,
+    total_records     INTEGER NOT NULL,
+    total_amount      REAL    NOT NULL,
+    total_fee         REAL    NOT NULL,
+    executed_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    executed_by       TEXT    NOT NULL,
+    notes             TEXT,
+    status            TEXT    NOT NULL DEFAULT 'SUCCESS'
+);
+
+CREATE TABLE IF NOT EXISTS payment_history (
+    payment_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id     INTEGER NOT NULL REFERENCES payment_batches(batch_id),
+    match_key    TEXT    NOT NULL UNIQUE,
+    doctor_code  TEXT    NOT NULL,
+    doctor_fee   REAL    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_history_batch ON payment_history(batch_id);
+CREATE INDEX IF NOT EXISTS idx_payment_batches_billing_month ON payment_batches(billing_month);
 """
 
 

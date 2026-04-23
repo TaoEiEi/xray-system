@@ -1,0 +1,171 @@
+"""Payment service — preview + atomic batch execute + history.
+
+Reads unpaid verified cases by running the spec's MOR+PCC merge and
+filtering against the App DB's `payment_history` table. Executes a batch
+inside a single SQLite transaction so either every case is paid or none
+are.
+
+UNIQUE(match_key) on payment_history is the structural double-pay
+guard — this module's pre-flight checks are belt-and-suspenders.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import TypedDict
+
+from app.db_app import app_db_connection, init_app_db
+from app.services.query import get_merged_cases, matched_to_cases
+
+
+class Case(TypedDict, total=False):
+    match_key: str
+    hn: str
+    patient_name: str
+    doctor_xray_code: str
+    doctor_name: str
+    registed_date: str
+    registed_time: str
+    verify_date: str
+    pricing_code: str
+    pricing_name: str
+    price: float
+    doctor_fee_20: float
+    sla_status: str
+    aging_days: int
+    must_verify_by_date: str
+    unmatched_source: str
+
+
+def _already_paid_match_keys() -> set[str]:
+    with app_db_connection() as conn:
+        cur = conn.execute("SELECT match_key FROM payment_history")
+        return {row["match_key"] for row in cur.fetchall()}
+
+
+def get_unpaid_verified_cases() -> list[dict]:
+    """Return matched verified cases that have not yet been paid.
+
+    Carry-forward is automatic: any case with a verify_date that is not
+    in payment_history appears here regardless of month. The admin picks
+    the billing_month label at execute time.
+    """
+    merged = get_merged_cases()
+    matched = matched_to_cases(merged["matched"])
+    paid = _already_paid_match_keys()
+    return [
+        c
+        for c in matched
+        if c.get("verify_date")
+        and c.get("match_key")
+        and c.get("match_key") not in paid
+        and c.get("doctor_fee_20") is not None
+    ]
+
+
+def per_doctor_breakdown(cases: list[dict]) -> list[dict]:
+    """Group cases by doctor_xray_code, returning count + total_fee each."""
+    by_code: dict[str, dict] = {}
+    for c in cases:
+        code = c.get("doctor_xray_code")
+        if not code:
+            continue
+        entry = by_code.setdefault(
+            code,
+            {
+                "doctor_code": code,
+                "doctor_name": c.get("doctor_name") or code,
+                "count": 0,
+                "total_fee": 0.0,
+            },
+        )
+        entry["count"] += 1
+        entry["total_fee"] += float(c.get("doctor_fee_20") or 0)
+    return sorted(by_code.values(), key=lambda d: d["doctor_name"])
+
+
+def preview_totals(cases: list[dict]) -> tuple[int, float, float]:
+    """Return (total_records, total_amount, total_fee)."""
+    total_amount = sum(float(c.get("price") or 0) for c in cases)
+    total_fee = sum(float(c.get("doctor_fee_20") or 0) for c in cases)
+    return len(cases), total_amount, total_fee
+
+
+def execute_batch(
+    billing_month: str,
+    executed_by: str,
+    notes: str | None = None,
+) -> dict:
+    """Atomically write a batch + per-case rows.
+
+    Pre-flight: re-reads unpaid cases, filters out any that have been
+    paid since the preview was shown. Raises ValueError with message if
+    there's nothing to pay. Any SQLite error (including the UNIQUE
+    constraint catching a race) rolls the transaction back cleanly.
+    """
+    init_app_db()
+    cases = get_unpaid_verified_cases()
+    if not cases:
+        raise ValueError("No unpaid verified cases to process")
+
+    total_records, total_amount, total_fee = preview_totals(cases)
+
+    with app_db_connection() as conn:
+        cur = conn.execute(
+            "INSERT INTO payment_batches "
+            "(billing_month, total_records, total_amount, total_fee, "
+            "executed_by, notes, status) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS')",
+            (
+                billing_month,
+                total_records,
+                total_amount,
+                total_fee,
+                executed_by,
+                notes,
+            ),
+        )
+        batch_id = cur.lastrowid
+        assert batch_id is not None
+
+        # Insert all case payments. If UNIQUE(match_key) fires (race
+        # condition / concurrent admin), this raises IntegrityError and
+        # the surrounding context manager rolls back the batch row too.
+        conn.executemany(
+            "INSERT INTO payment_history "
+            "(batch_id, match_key, doctor_code, doctor_fee) "
+            "VALUES (?, ?, ?, ?)",
+            [
+                (
+                    batch_id,
+                    c["match_key"],
+                    c.get("doctor_xray_code") or "",
+                    float(c.get("doctor_fee_20") or 0),
+                )
+                for c in cases
+            ],
+        )
+
+        # Read back the timestamp the batch got assigned
+        cur = conn.execute(
+            "SELECT batch_id, billing_month, total_records, total_amount, "
+            "total_fee, executed_at, executed_by, notes, status "
+            "FROM payment_batches WHERE batch_id = ?",
+            (batch_id,),
+        )
+        row = cur.fetchone()
+
+    return dict(row) if row else {}
+
+
+def list_batches() -> list[dict]:
+    """All batches, newest first. Used by /api/payment/history."""
+    init_app_db()
+    with app_db_connection() as conn:
+        cur = conn.execute(
+            "SELECT batch_id, billing_month, total_records, total_amount, "
+            "total_fee, executed_at, executed_by, notes, status "
+            "FROM payment_batches "
+            "ORDER BY executed_at DESC, batch_id DESC"
+        )
+        return [dict(row) for row in cur.fetchall()]

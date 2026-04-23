@@ -1,53 +1,53 @@
 import { useEffect, useState } from 'react'
-import { Loader2, CheckCircle2 } from 'lucide-react'
-import { usePayment } from '../context/PaymentContext'
+import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { apiPost } from '../api/client'
 
-// Payment confirmation modal with mocked atomic execution.
+// Payment confirmation modal with real atomic execution (Task 13).
 //
-// Three phases per Task 7 Q2 (a) success-only resolution:
-//   'confirm'   - shows summary + doctor breakdown + confirm/cancel
-//   'executing' - shows spinner for 800ms (simulated DB round-trip)
-//   'success'   - shows batch_id + totals + close button
+// Four phases:
+//   confirm   — summary + doctor breakdown + confirm/cancel
+//   executing — spinner while POST /api/payment/execute is in-flight
+//   success   — batch_id + totals + close button
+//   error     — shows API error + Retry/Cancel
 //
-// The try/catch around executePayment is defensive only; Phase 1's
-// happy path cannot reach the failure branch because all pre-flight
-// checks (duplicate, already-paid) are guaranteed to pass for records
-// returned by getUnpaidVerifiedCases(). Phase 2 will add a proper
-// 'error' phase with retry UX when real API failures are possible.
-//
-// The parent (FinancePayroll) conditionally mounts this component on
-// open, so each open is a fresh mount with fresh state — no explicit
-// reset effect is needed.
+// The server writes the batch + per-case rows in a single SQLite
+// transaction protected by UNIQUE(match_key) on payment_history, so the
+// only way to observe partial state is to query mid-transaction (we
+// don't).
 
 const thaiNumber = new Intl.NumberFormat('th-TH')
 
 function groupByDoctor(records) {
   const map = new Map()
   for (const r of records) {
-    const key = r.doctor_name
+    const key = r.doctor_name || r.doctor_xray_code || '—'
     if (!map.has(key)) {
       map.set(key, { doctor_name: key, count: 0, total_fee: 0 })
     }
     const entry = map.get(key)
     entry.count += 1
-    entry.total_fee += r.doctor_fee_20
+    entry.total_fee += Number(r.doctor_fee_20) || 0
   }
   return Array.from(map.values()).sort((a, b) =>
-    a.doctor_name.localeCompare(b.doctor_name)
+    a.doctor_name.localeCompare(b.doctor_name),
   )
 }
 
-export default function PaymentModal({ onClose, records, billingMonth, executedBy }) {
-  const { executePayment } = usePayment()
+export default function PaymentModal({
+  onClose,
+  onSuccess,
+  records,
+  billingMonth,
+  totalAmount,
+  totalFee,
+}) {
   const [phase, setPhase] = useState('confirm')
   const [batch, setBatch] = useState(null)
+  const [errorMsg, setErrorMsg] = useState('')
 
-  // ESC key closes the modal in confirm phase only (not during
-  // executing or success). Re-binds whenever phase changes so the
-  // Escape handler always sees the current phase value.
   useEffect(() => {
     const handleKey = (e) => {
-      if (e.key === 'Escape' && phase === 'confirm') {
+      if (e.key === 'Escape' && (phase === 'confirm' || phase === 'error')) {
         onClose()
       }
     }
@@ -55,29 +55,29 @@ export default function PaymentModal({ onClose, records, billingMonth, executedB
     return () => window.removeEventListener('keydown', handleKey)
   }, [phase, onClose])
 
-  const totalAmount = records.reduce((sum, r) => sum + r.price, 0)
-  const totalFee = records.reduce((sum, r) => sum + r.doctor_fee_20, 0)
   const byDoctor = groupByDoctor(records)
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setPhase('executing')
-    // Simulated DB round-trip — run the state mutation AFTER the
-    // spinner has been visible for a beat so the UX feels real.
-    setTimeout(() => {
-      try {
-        const result = executePayment({ records, billingMonth, executedBy })
-        setBatch(result)
-        setPhase('success')
-      } catch (err) {
-        // Defensive only — Phase 1 happy path never lands here.
-        console.error('Payment failed:', err)
-        onClose()
-      }
-    }, 800)
+    setErrorMsg('')
+    try {
+      const result = await apiPost('/api/payment/execute', {
+        billing_month: billingMonth,
+      })
+      setBatch(result)
+      setPhase('success')
+      if (onSuccess) onSuccess()
+    } catch (err) {
+      setErrorMsg(err.message || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ')
+      setPhase('error')
+    }
   }
 
   const handleOverlayClick = (e) => {
-    if (e.target === e.currentTarget && phase === 'confirm') {
+    if (
+      e.target === e.currentTarget &&
+      (phase === 'confirm' || phase === 'error')
+    ) {
       onClose()
     }
   }
@@ -205,6 +205,34 @@ export default function PaymentModal({ onClose, records, billingMonth, executedB
             >
               ปิด
             </button>
+          </div>
+        )}
+
+        {phase === 'error' && (
+          <div className="flex flex-col items-center gap-4">
+            <AlertCircle className="h-12 w-12 text-destructive" />
+            <h2 className="font-display text-xl font-semibold text-foreground">
+              ดำเนินการไม่สำเร็จ
+            </h2>
+            <p className="w-full rounded-md border border-destructive/50 bg-background p-4 text-sm text-muted-foreground">
+              {errorMsg}
+            </p>
+            <div className="flex w-full gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 cursor-pointer rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition-colors duration-200 hover:bg-muted"
+              >
+                ปิด
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                className="flex-1 cursor-pointer rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90"
+              >
+                ลองใหม่
+              </button>
+            </div>
           </div>
         )}
       </div>
