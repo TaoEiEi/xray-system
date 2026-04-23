@@ -11,31 +11,29 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
-// Role-aware navigation. Each role sees a different set of links matching
-// the spec's screen breakdown:
-//   - doctor:      To-Do (A+S) / Verified / Unmatched
-//   - coordinator: All Cases / Unmatched
-//   - finance:     Payroll / All Cases / Unmatched / Payment History
+// Role-aware navigation. Each role sees a different set of links.
 //
-// Routes link to the eventual Tasks 5–8 destinations and currently render
-// nothing — clicking them in Task 4 produces an empty <main> below the
-// route which is the expected smoke-test outcome.
+// Task 12 collapsed Phase 1's three roles (doctor/coordinator/finance)
+// to two: doctor and admin. Admin sees the coordinator+finance-style
+// overview plus (when Task 14 lands) a user-management page. The
+// legacy coordinator and finance keys are kept so lingering references
+// don't crash; they alias to the admin nav.
+const ADMIN_NAV = [
+  { to: '/coordinator/cases', label: 'ทุกเคส', Icon: ClipboardList },
+  { to: '/coordinator/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
+  { to: '/finance/payroll', label: 'เงินเดือนแพทย์', Icon: Wallet },
+  { to: '/finance/history', label: 'ประวัติการจ่าย', Icon: History },
+]
+
 const NAV_BY_ROLE = {
   doctor: [
     { to: '/doctor/todo', label: 'งานที่รอ', Icon: ListTodo },
     { to: '/doctor/verified', label: 'ตรวจแล้ว', Icon: CheckCircle2 },
     { to: '/doctor/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
   ],
-  coordinator: [
-    { to: '/coordinator/cases', label: 'ทุกเคส', Icon: ClipboardList },
-    { to: '/coordinator/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
-  ],
-  finance: [
-    { to: '/finance/payroll', label: 'เงินเดือนแพทย์', Icon: Wallet },
-    { to: '/finance/cases', label: 'ทุกเคส', Icon: ClipboardList },
-    { to: '/finance/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
-    { to: '/finance/history', label: 'ประวัติการจ่าย', Icon: History },
-  ],
+  admin: ADMIN_NAV,
+  coordinator: ADMIN_NAV,
+  finance: ADMIN_NAV,
 }
 
 export default function Sidebar() {
@@ -80,7 +78,7 @@ export default function Sidebar() {
       {/* User card */}
       <div className="mt-auto rounded-md border border-border bg-background p-4">
         <p className="font-display text-sm font-semibold text-foreground">{user.name}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{user.email}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{user.identifier}</p>
         <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary capitalize">
           {user.role}
         </span>

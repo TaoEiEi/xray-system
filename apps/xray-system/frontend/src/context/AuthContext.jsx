@@ -1,48 +1,88 @@
 import { createContext, useContext, useState } from 'react'
-import { MOCK_USERS } from '../mocks/users'
 
-// AuthContext mirrors the API surface defined in cusdc-xray-spec-v1.md
-// (`{ user, login, logout }`) so that Phase 2 can replace the internals
-// with the real /api/auth/login flow without changing any consumer code.
+// Real-auth AuthContext (Task 12). Stores the JWT + user info in
+// localStorage. The JWT's exp claim is checked on mount; expired tokens
+// are dropped so the app behaves as if the user were logged out.
 //
-// Phase 1 demo behavior: `login(roleName)` swaps to one of the three
-// hardcoded MOCK_USERS records and persists the choice to localStorage so
-// the demo role survives a page refresh. Default on first load is `doctor`
-// per Q4 of Task 4 shaping.
+// Phase 2 update note: the Phase 1 mock-role pattern (`MOCK_USERS`,
+// role-switching banner) is retired. Roles come from the JWT claims
+// issued by /api/auth/login.
 
 const AuthContext = createContext(null)
-const STORAGE_KEY = 'cusdc-xray-demo-role'
+const STORAGE_KEY = 'cusdc-xray-auth-v2'
+
+function decodeJwtPayload(token) {
+  try {
+    const [, payloadB64] = token.split('.')
+    const json = atob(payloadB64.replace(/-/g, '+').replace(/_/g, '/'))
+    return JSON.parse(decodeURIComponent(escape(json)))
+  } catch {
+    return null
+  }
+}
+
+function isTokenValid(token) {
+  const payload = decodeJwtPayload(token)
+  if (!payload || !payload.exp) return false
+  return payload.exp * 1000 > Date.now()
+}
+
+function readStored() {
+  if (typeof window === 'undefined') return null
+  const raw = localStorage.getItem(STORAGE_KEY)
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed.token || !isTokenValid(parsed.token)) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeStored(next) {
+  if (next === null) localStorage.removeItem(STORAGE_KEY)
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const savedRole = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
-    if (savedRole && MOCK_USERS[savedRole]) return MOCK_USERS[savedRole]
-    return MOCK_USERS.doctor
-  })
+  const [auth, setAuth] = useState(readStored)
 
-  const login = (roleName) => {
-    const next = MOCK_USERS[roleName]
-    if (!next) return
-    localStorage.setItem(STORAGE_KEY, roleName)
-    setUser(next)
+  const login = ({ token, role, identifier, name, must_change }) => {
+    const next = { token, role, identifier, name, must_change: !!must_change }
+    writeStored(next)
+    setAuth(next)
+  }
+
+  const updateToken = (token, must_change) => {
+    setAuth((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, token, must_change: !!must_change }
+      writeStored(next)
+      return next
+    })
   }
 
   const logout = () => {
-    localStorage.removeItem(STORAGE_KEY)
-    setUser(null)
+    writeStored(null)
+    setAuth(null)
   }
 
-  // Phase 2 MVP: any bearer token is accepted by the API. A static
-  // "demo" token piggybacks on the existing mock login so API calls
-  // authenticate. Phase 3 replaces this with a real JWT from
-  // /api/auth/login.
-  const token = user ? 'demo' : null
+  // Derived user shape used by Sidebar/routes — keeps the older field
+  // names to minimize churn in Task 11 components.
+  const user = auth
+    ? {
+        identifier: auth.identifier,
+        role: auth.role,
+        name: auth.name || auth.identifier,
+        doctor_code: auth.role === 'doctor' ? auth.identifier : null,
+        mustChange: auth.must_change,
+      }
+    : null
 
-  return (
-    <AuthContext.Provider value={{ user, token, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  )
+  const value = { user, token: auth?.token ?? null, login, updateToken, logout }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

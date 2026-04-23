@@ -1,52 +1,129 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Stethoscope } from 'lucide-react'
+import { Stethoscope, Users, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { MOCK_USERS } from '../mocks/users'
+import { apiGet, apiPost } from '../api/client'
 import { getRoleLanding } from '../utils/routes'
 
-// Phase 1 Login screen. Uses a soft-gatekeeper pattern (Q2 resolution):
-// the AuthContext default user is still `doctor` so the dashboard loads
-// instantly on first visit, but logging out via the sidebar clears the
-// user and AppLayout redirects here. Form validation is email-only
-// (Q5 (b)): any of the 3 test-account emails works with any password.
+// Task 12 — real-auth login page.
 //
-// Phase 2 will replace the onSubmit handler with a real POST to
-// /api/auth/login and process the JWT response via AuthContext.
-
-const DEMO_EMAILS = Object.values(MOCK_USERS).map((u) => u.email)
-
-function getRoleByEmail(email) {
-  for (const [role, u] of Object.entries(MOCK_USERS)) {
-    if (u.email === email) return role
-  }
-  return null
-}
+// Two modes via a tab toggle:
+//   - แพทย์ (Doctor): dropdown populated from /api/doctors + password
+//   - ผู้ดูแลระบบ (Admin): typed username + password
+//
+// On successful login we store the JWT via AuthContext and navigate to
+// the role's landing route — or /change-password if must_change is set.
+// "ลืมรหัสผ่าน?" opens a modal populated from /api/config/public so the
+// admin contact info is editable via backend .env without a code change.
 
 export default function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+
+  const [mode, setMode] = useState('doctor')
+  const [doctors, setDoctors] = useState([])
+  const [doctorsLoading, setDoctorsLoading] = useState(false)
+  const [doctorCode, setDoctorCode] = useState('')
+  const [adminUsername, setAdminUsername] = useState('admin')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [showForgot, setShowForgot] = useState(false)
+  const [adminContact, setAdminContact] = useState('')
 
-  if (user) return <Navigate to={getRoleLanding(user.role)} replace />
+  useEffect(() => {
+    // Load admin contact text once (cheap, cached on backend)
+    apiGet('/api/config/public', null).then(
+      (cfg) => setAdminContact(cfg?.admin_contact_text || ''),
+      () => setAdminContact(''),
+    )
+  }, [])
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    // Fetch doctor list only when doctor mode is active and we don't
+    // have it yet. Errors are non-fatal — user can still try admin mode.
+    if (mode !== 'doctor' || doctors.length > 0 || doctorsLoading) return
+    setDoctorsLoading(true)
+    apiGet('/api/doctors', null).then(
+      (list) => {
+        setDoctors(list)
+        if (list.length > 0) setDoctorCode(list[0].doctor_code)
+        setDoctorsLoading(false)
+      },
+      (err) => {
+        setError(`โหลดรายชื่อแพทย์ล้มเหลว: ${err.message}`)
+        setDoctorsLoading(false)
+      },
+    )
+  }, [mode, doctors.length, doctorsLoading])
+
+  if (user) {
+    return (
+      <Navigate
+        to={user.mustChange ? '/change-password' : getRoleLanding(user.role)}
+        replace
+      />
+    )
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    const role = getRoleByEmail(email.trim().toLowerCase())
-    if (!role) {
-      setError('อีเมลไม่ถูกต้อง — โปรดใช้บัญชีทดสอบด้านล่าง')
+
+    const identifier =
+      mode === 'doctor' ? doctorCode : adminUsername.trim()
+    if (!identifier) {
+      setError(mode === 'doctor' ? 'กรุณาเลือกแพทย์' : 'กรุณากรอกชื่อผู้ใช้')
       return
     }
-    // Any password works (Q5 (b)) — `password` state is read solely to
-    // keep the input controlled; the value is not validated against
-    // anything until Phase 2 replaces this with a real backend call.
-    void password
-    login(role)
-    navigate(getRoleLanding(role), { replace: true })
+    if (!password) {
+      setError('กรุณากรอกรหัสผ่าน')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const resp = await apiPost(
+        '/api/auth/login',
+        { identifier, password, mode },
+        null,
+      )
+
+      // Derive the display name client-side:
+      // - Doctor: from the dropdown entry we already fetched
+      // - Admin: fall back to the username (we don't have a real name)
+      let name = resp.identifier
+      if (mode === 'doctor') {
+        const match = doctors.find((d) => d.doctor_code === resp.identifier)
+        if (match) name = match.doctor_name
+      }
+
+      login({
+        token: resp.token,
+        role: resp.role,
+        identifier: resp.identifier,
+        name,
+        must_change: resp.must_change,
+      })
+
+      if (resp.must_change) {
+        navigate('/change-password', { replace: true })
+      } else {
+        navigate(getRoleLanding(resp.role), { replace: true })
+      }
+    } catch (err) {
+      setError(err.message || 'เข้าสู่ระบบล้มเหลว')
+    } finally {
+      setSubmitting(false)
+    }
   }
+
+  const tabClasses = (active) =>
+    `flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 py-2.5 text-sm font-medium transition-colors duration-200 ${
+      active
+        ? 'border-primary text-primary'
+        : 'border-transparent text-muted-foreground hover:text-foreground'
+    }`
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -66,25 +143,86 @@ export default function LoginPage() {
           </div>
         </div>
 
+        {/* Mode tabs */}
+        <div className="mb-6 flex border-b border-border">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('doctor')
+              setError('')
+            }}
+            className={tabClasses(mode === 'doctor')}
+          >
+            <Users className="h-4 w-4" />
+            แพทย์
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('admin')
+              setError('')
+            }}
+            className={tabClasses(mode === 'admin')}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            ผู้ดูแลระบบ
+          </button>
+        </div>
+
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {mode === 'doctor' ? (
+            <div>
+              <label
+                htmlFor="doctor-select"
+                className="block text-sm font-medium text-foreground"
+              >
+                เลือกแพทย์
+              </label>
+              <select
+                id="doctor-select"
+                value={doctorCode}
+                onChange={(e) => setDoctorCode(e.target.value)}
+                disabled={doctorsLoading || doctors.length === 0}
+                className="mt-1 block w-full cursor-pointer rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {doctorsLoading && <option>กำลังโหลด...</option>}
+                {!doctorsLoading && doctors.length === 0 && (
+                  <option>ยังไม่มีแพทย์ที่เปิดใช้งาน</option>
+                )}
+                {doctors.map((d) => (
+                  <option key={d.doctor_code} value={d.doctor_code}>
+                    {d.doctor_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="admin-username"
+                className="block text-sm font-medium text-foreground"
+              >
+                ชื่อผู้ใช้
+              </label>
+              <input
+                id="admin-username"
+                type="text"
+                required
+                autoFocus
+                value={adminUsername}
+                onChange={(e) => setAdminUsername(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                placeholder="admin"
+              />
+            </div>
+          )}
+
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-foreground">
-              อีเมล
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoFocus
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              placeholder="your.name@chula.ac.th"
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-foreground">
+            <label
+              htmlFor="password"
+              className="block text-sm font-medium text-foreground"
+            >
               รหัสผ่าน
             </label>
             <input
@@ -97,36 +235,60 @@ export default function LoginPage() {
               placeholder="••••••••"
             />
           </div>
+
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
+
           <button
             type="submit"
-            className="w-full cursor-pointer rounded-md bg-primary py-2.5 font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            disabled={submitting}
+            className="w-full cursor-pointer rounded-md bg-primary py-2.5 font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            เข้าสู่ระบบ
+            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
           </button>
-        </form>
 
-        {/* Demo hint block (Q6 (a)) */}
-        <div className="mt-6 rounded-md bg-muted p-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            บัญชีทดสอบ
-          </p>
-          <ul className="space-y-1 text-xs text-muted-foreground">
-            {DEMO_EMAILS.map((demoEmail) => (
-              <li key={demoEmail}>
-                <code className="rounded bg-background px-1.5 py-0.5 text-foreground">
-                  {demoEmail}
-                </code>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted-foreground">(รหัสผ่านใดก็ได้)</p>
-        </div>
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={() => setShowForgot(true)}
+              className="cursor-pointer text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              ลืมรหัสผ่าน?
+            </button>
+          </div>
+        </form>
       </div>
+
+      {/* Forgot-password modal */}
+      {showForgot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setShowForgot(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-md border border-border bg-background p-6 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              ลืมรหัสผ่าน?
+            </h2>
+            <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">
+              {adminContact ||
+                'โปรดติดต่อผู้ดูแลระบบเพื่อรีเซ็ตรหัสผ่าน'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowForgot(false)}
+              className="mt-5 w-full cursor-pointer rounded-md border border-border py-2 text-sm font-medium text-foreground transition-colors duration-200 hover:bg-muted"
+            >
+              ปิด
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

@@ -1,0 +1,63 @@
+"""SQLite App DB — owns Phase 2's own state (user_credentials today,
+payment_history + payment_batches in Task 13).
+
+Phase 3 may migrate to MSSQL for operational unification, but the
+schema stays small and SQLite handles clinic scale indefinitely.
+Schema is applied on startup via CREATE TABLE IF NOT EXISTS — no
+Alembic yet.
+
+MOR + PCC are strictly read-only. This module is the ONLY place the
+backend writes data. Do not extend db.py to write; extend this.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+from app.config import BACKEND_ROOT
+
+
+APP_DB_DIR = BACKEND_ROOT / "data"
+APP_DB_PATH = APP_DB_DIR / "cusdc_xray_app.db"
+
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS user_credentials (
+    identifier        TEXT    PRIMARY KEY,
+    role              TEXT    NOT NULL CHECK (role IN ('doctor', 'admin')),
+    password_hash     TEXT    NOT NULL,
+    must_change       INTEGER NOT NULL DEFAULT 1 CHECK (must_change IN (0, 1)),
+    created_at        TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at     TEXT
+);
+"""
+
+
+def init_app_db() -> None:
+    """Create the data directory and apply schema. Idempotent."""
+    APP_DB_DIR.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(APP_DB_PATH) as conn:
+        conn.executescript(SCHEMA_SQL)
+        conn.commit()
+
+
+@contextmanager
+def app_db_connection() -> Iterator[sqlite3.Connection]:
+    """Connection context with Row factory and commit/rollback semantics.
+
+    Commits on clean exit, rolls back on any exception. Caller can still
+    raise to abort a multi-statement transaction.
+    """
+    conn = sqlite3.connect(APP_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

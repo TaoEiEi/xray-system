@@ -52,5 +52,15 @@ class Settings(BaseSettings):
     # Cases query window (days back from today)
     cases_default_lookback_days: int = 60
 
+    # Auth / JWT — Task 12. Required in .env (no fallback default).
+    jwt_secret: str
+    jwt_expire_hours: int = 24
+    password_min_length: int = 8
+
+    # Text shown in the "forgot password?" modal. Edit in .env.
+    admin_contact_text: str = (
+        "ติดต่อผู้ดูแลระบบเพื่อรีเซ็ตรหัสผ่าน (แทนที่ข้อความนี้ด้วยข้อมูลติดต่อจริง)"
+    )
+
 
 settings = Settings()
