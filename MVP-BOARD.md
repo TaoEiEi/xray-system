@@ -11,6 +11,7 @@ This board is the absolute **Single Source of Truth** for current development.
 ### Backlog (Shaped)
 
 ### In Progress
+- [ ] Task 11: Frontend wire-up — Doctor + Coordinator screens on real API (MVP) [PAIR][IMP] | [xray-system] | shaped 2026-04-23 | Third Phase 2 task — `src/api/client.js` fetch wrapper + `src/hooks/useCases.js`; replace mock `CASES` import in DoctorPage (3 tabs) and CoordinatorPage (2 tabs) with hook; AuthContext exposes bearer token; `MOCK_USERS.doctor.doctor_code` updated to a real clinic code (`5376305732`); loading + error + retry states in Thai; `VITE_API_BASE_URL` via .env. FinancePage left on mock (Task 12). No React Query/SWR, no tests, no pytest — all deferred.
 
 ### Done
 - [x] Task 10: FastAPI scaffolding + MOR/PCC query service + case endpoints (MVP) [PAIR][IMP] | [xray-system] | 2026-04-23 | Second Phase 2 task — `app/` package at `apps/xray-system/backend/` with FastAPI + pydantic-settings + pandas; implements spec's MOR_QUERY + PCC_QUERY + positional merge per `cusdc-xray-spec-v1.md` L306–461; five read-only endpoints (`/api/cases/todo|verified|unmatched|all|unmatched/all`) returning JSON matching Phase 1 `CASES` shape; mock bearer auth (any token accepted); CORS for Vite dev origin verified against real data — first API call returned 2026-02-22 cases with `sla_status=Overdue` as expected. `run.py` wrapper sets OPENSSL_CONF before any FastAPI/starlette imports to work around the libssl-init-order issue with SQL 2008. Payment endpoints, JWT auth, writes, tests deferred.
