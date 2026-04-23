@@ -5,21 +5,11 @@ import SummaryHeader from '../components/SummaryHeader'
 // Task 11: data source switched from the CASES mock to the real API.
 // Coordinator sees every doctor's cases across the clinic — no
 // doctor_code filter.
-
-// SLA urgency sort per Task 6 Q2 (b): Overdue first, then Warning,
-// then On Track, then Completed. Within the same bucket, oldest
-// registed_date first — the coordinator's primary job is workflow
-// supervision, so the oldest overdue case is the most urgent item
-// to surface at the top of the list.
-const SLA_ORDER = { Overdue: 0, Warning: 1, 'On Track': 2, Completed: 3 }
-
-function sortBySlaUrgency(cases) {
-  return [...cases].sort((a, b) => {
-    const diff = (SLA_ORDER[a.sla_status] ?? 99) - (SLA_ORDER[b.sla_status] ?? 99)
-    if (diff !== 0) return diff
-    return (a.registed_date ?? '').localeCompare(b.registed_date ?? '')
-  })
-}
+//
+// Task 15 (UX polish): urgency sort moved into CasesTable itself
+// via defaultSort prop, so the SLA header can show an active
+// indicator on mount. Unmatched view still uses its own source-based
+// sort since SLA doesn't apply there.
 
 // Unmatched cases: group alphabetically by source, then newest first
 // within each group.
@@ -47,7 +37,6 @@ function countBySla(cases) {
 
 export function CoordinatorCases() {
   const { data, loading, error, retry } = useCases('all')
-  const sorted = sortBySlaUrgency(data)
   const counts = countBySla(data)
   const subtitle = loading
     ? 'กำลังโหลด...'
@@ -57,10 +46,12 @@ export function CoordinatorCases() {
     <section>
       <SummaryHeader title="ทุกเคส" subtitle={subtitle} />
       <CasesTable
-        cases={sorted}
+        cases={data}
         loading={loading}
         error={error}
         onRetry={retry}
+        searchable
+        defaultSort={{ col: 'sla', dir: 'asc' }}
         emptyMessage="ไม่มีเคส"
       />
     </section>
@@ -85,6 +76,7 @@ export function CoordinatorUnmatched() {
         error={error}
         onRetry={retry}
         showUnmatchedSourceColumn
+        searchable
         emptyMessage="ไม่มีรายการที่ไม่ตรงกัน"
       />
     </section>

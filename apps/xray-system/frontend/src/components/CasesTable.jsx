@@ -1,4 +1,9 @@
+import { useMemo, useState } from 'react'
+import { Search, ChevronsUpDown, ChevronUp, ChevronDown } from 'lucide-react'
 import SLABadge from './SLABadge'
+import PaginationBar from './PaginationBar'
+import { usePagination } from '../hooks/usePagination'
+import { SLA_ORDER } from '../utils/sortCases'
 
 // Reusable data table for case lists. Configurable via two boolean
 // props so the same component serves both the "cases" and "unmatched"
@@ -15,8 +20,31 @@ import SLABadge from './SLABadge'
 // `xray_sub_type` are optional — real API data doesn't classify yet;
 // pricing_code is shown as a fallback so the X-Ray column is never
 // blank.
+//
+// Task 15 addition: client-side pagination (default 50/page) + optional
+// search filter (case-insensitive substring against patient_name, hn,
+// doctor_name, pricing_name, pricing_code, match_key). Filter applies
+// before pagination so search results are paginated naturally.
 
 const thaiNumber = new Intl.NumberFormat('th-TH')
+
+function matchesSearch(c, q) {
+  const needle = q.trim().toLowerCase()
+  if (!needle) return true
+  const haystack = [
+    c.patient_name,
+    c.hn,
+    c.doctor_name,
+    c.doctor_xray_code,
+    c.pricing_name,
+    c.pricing_code,
+    c.match_key,
+  ]
+    .filter((v) => v != null)
+    .join(' | ')
+    .toLowerCase()
+  return haystack.includes(needle)
+}
 
 export default function CasesTable({
   cases = [],
@@ -26,7 +54,58 @@ export default function CasesTable({
   loading = false,
   error = null,
   onRetry = null,
+  searchable = false,
+  pageSize = 50,
+  // Initial sort state. Pass e.g. { col: 'sla', dir: 'asc' } when the
+  // view should open with the urgency sort active (SLA bucket, then
+  // oldest first within bucket). Null = no sort applied, uses caller's
+  // input order.
+  defaultSort = null,
 }) {
+  const [query, setQuery] = useState('')
+  const [sortCol, setSortCol] = useState(defaultSort?.col ?? null)
+  const [sortDir, setSortDir] = useState(defaultSort?.dir ?? 'asc')
+
+  const handleSortClick = (col) => {
+    if (sortCol !== col) {
+      setSortCol(col)
+      setSortDir('asc')
+    } else {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    }
+    setPage(1)
+  }
+
+  const filtered = useMemo(() => {
+    if (!searchable || !query.trim()) return cases
+    return cases.filter((c) => matchesSearch(c, query))
+  }, [cases, query, searchable])
+
+  const sorted = useMemo(() => {
+    if (!sortCol) return filtered
+    const dir = sortDir === 'asc' ? 1 : -1
+    const copy = [...filtered]
+    if (sortCol === 'registered') {
+      copy.sort(
+        (a, b) => dir * (a.registed_date ?? '').localeCompare(b.registed_date ?? ''),
+      )
+    } else if (sortCol === 'sla') {
+      copy.sort((a, b) => {
+        const aRank = SLA_ORDER[a.sla_status] ?? 99
+        const bRank = SLA_ORDER[b.sla_status] ?? 99
+        if (aRank !== bRank) return dir * (aRank - bRank)
+        // Same bucket → oldest (highest aging) first on asc, newest on desc
+        const aAge = a.aging_days ?? 0
+        const bAge = b.aging_days ?? 0
+        return dir * (bAge - aAge)
+      })
+    }
+    return copy
+  }, [filtered, sortCol, sortDir])
+
+  const { paginated, page, setPage, totalPages, start, end, total } =
+    usePagination(sorted, pageSize)
+
   if (loading) {
     return (
       <div className="rounded-md border border-border bg-background p-12 text-center text-sm text-muted-foreground shadow-sm">
@@ -55,78 +134,153 @@ export default function CasesTable({
     )
   }
 
-  const hasCases = cases.length > 0
+  const hasCases = paginated.length > 0
   const columnCount =
     6 + (showDoctorColumn ? 1 : 0) + (showUnmatchedSourceColumn ? 1 : 0)
 
+  const sortIcon = (col) => {
+    if (sortCol !== col)
+      return <ChevronsUpDown className="h-3.5 w-3.5 opacity-50" />
+    return sortDir === 'asc' ? (
+      <ChevronUp className="h-3.5 w-3.5" />
+    ) : (
+      <ChevronDown className="h-3.5 w-3.5" />
+    )
+  }
+
+  const sortableHeaderClasses =
+    'inline-flex cursor-pointer items-center gap-1 rounded px-1 -mx-1 transition-colors duration-200 hover:bg-background/50'
+
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-background shadow-sm">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <th className="px-4 py-3 text-left">Patient</th>
-            <th className="px-4 py-3 text-left">X-Ray</th>
-            <th className="px-4 py-3 text-left">Pricing</th>
-            <th className="px-4 py-3 text-right">Price</th>
-            <th className="px-4 py-3 text-left">Registered</th>
-            {showDoctorColumn && <th className="px-4 py-3 text-left">Doctor</th>}
-            {showUnmatchedSourceColumn && <th className="px-4 py-3 text-left">Source</th>}
-            <th className="px-4 py-3 text-left">SLA</th>
-          </tr>
-        </thead>
-        <tbody>
-          {hasCases ? (
-            cases.map((c) => (
-              <tr
-                key={c.match_key}
-                className="border-t border-border transition-colors duration-200 hover:bg-muted/50"
-              >
-                <td className="px-4 py-3">
-                  <div className="font-semibold text-foreground">{c.patient_name || '—'}</div>
-                  <div className="text-xs text-muted-foreground">{c.hn || ''}</div>
-                </td>
-                <td className="px-4 py-3">
-                  {c.xray_category ? (
-                    <>
-                      <div className="font-medium capitalize text-foreground">
-                        {c.xray_category.replace('_', ' ')}
-                      </div>
-                      <div className="text-xs text-muted-foreground">{c.xray_sub_type}</div>
-                    </>
-                  ) : (
-                    <div className="font-medium text-foreground">{c.pricing_code || '—'}</div>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{c.pricing_name || ''}</td>
-                <td className="px-4 py-3 text-right font-semibold text-foreground">
-                  {c.price != null ? `฿${thaiNumber.format(c.price)}` : '—'}
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{c.registed_date || ''}</td>
-                {showDoctorColumn && (
-                  <td className="px-4 py-3 text-muted-foreground">{c.doctor_name || ''}</td>
-                )}
-                {showUnmatchedSourceColumn && (
-                  <td className="px-4 py-3 text-xs font-medium text-muted-foreground">
-                    {c.unmatched_source || ''}
+    <div>
+      {searchable && (
+        <div className="mb-3 flex items-center gap-2">
+          <div className="relative flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ค้นหา: ชื่อคนไข้ / HN / แพทย์ / บริการ"
+              className="block w-full rounded-md border border-border bg-background py-1.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              ล้าง
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-md border border-border bg-background shadow-sm">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <th className="px-4 py-3 text-left">Patient</th>
+              <th className="px-4 py-3 text-left">X-Ray</th>
+              <th className="px-4 py-3 text-left">Pricing</th>
+              <th className="px-4 py-3 text-right">Price</th>
+              <th className="px-4 py-3 text-left">
+                <button
+                  type="button"
+                  onClick={() => handleSortClick('registered')}
+                  className={sortableHeaderClasses}
+                  title="คลิกเพื่อเรียงตามวันที่ลงทะเบียน"
+                >
+                  Registered
+                  {sortIcon('registered')}
+                </button>
+              </th>
+              {showDoctorColumn && <th className="px-4 py-3 text-left">Doctor</th>}
+              {showUnmatchedSourceColumn && <th className="px-4 py-3 text-left">Source</th>}
+              <th className="px-4 py-3 text-left">
+                <button
+                  type="button"
+                  onClick={() => handleSortClick('sla')}
+                  className={sortableHeaderClasses}
+                  title="คลิกเพื่อเรียงตาม SLA"
+                >
+                  SLA
+                  {sortIcon('sla')}
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {hasCases ? (
+              paginated.map((c) => (
+                <tr
+                  key={c.match_key}
+                  className="border-t border-border transition-colors duration-200 hover:bg-muted/50"
+                >
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-foreground">{c.patient_name || '—'}</div>
+                    <div className="text-xs text-muted-foreground">{c.hn || ''}</div>
                   </td>
-                )}
-                <td className="px-4 py-3">
-                  {c.sla_status && <SLABadge sla_status={c.sla_status} />}
+                  <td className="px-4 py-3">
+                    {c.xray_category ? (
+                      <>
+                        <div className="font-medium capitalize text-foreground">
+                          {c.xray_category.replace('_', ' ')}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{c.xray_sub_type}</div>
+                      </>
+                    ) : (
+                      <div className="font-medium text-foreground">{c.pricing_code || '—'}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{c.pricing_name || ''}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-foreground">
+                    {c.price != null ? `฿${thaiNumber.format(c.price)}` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{c.registed_date || ''}</td>
+                  {showDoctorColumn && (
+                    <td className="px-4 py-3 text-muted-foreground">{c.doctor_name || ''}</td>
+                  )}
+                  {showUnmatchedSourceColumn && (
+                    <td className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                      {c.unmatched_source || ''}
+                    </td>
+                  )}
+                  <td className="px-4 py-3">
+                    {c.sla_status && <SLABadge sla_status={c.sla_status} />}
+                    {c.aging_days != null && (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {c.aging_days} วัน
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={columnCount}
+                  className="px-4 py-12 text-center text-muted-foreground"
+                >
+                  {searchable && query.trim()
+                    ? 'ไม่พบรายการที่ตรงกับคำค้นหา'
+                    : emptyMessage}
                 </td>
               </tr>
-            ))
-          ) : (
-            <tr>
-              <td
-                colSpan={columnCount}
-                className="px-4 py-12 text-center text-muted-foreground"
-              >
-                {emptyMessage}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        setPage={setPage}
+        total={total}
+        start={start}
+        end={end}
+      />
     </div>
   )
 }

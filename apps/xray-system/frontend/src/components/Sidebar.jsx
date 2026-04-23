@@ -47,7 +47,7 @@ export default function Sidebar() {
   const navItems = NAV_BY_ROLE[user.role] ?? []
 
   return (
-    <aside className="flex w-64 flex-col border-r border-border bg-muted p-6">
+    <aside className="flex h-screen w-64 flex-col overflow-y-auto border-r border-border bg-muted p-6">
       {/* Logo */}
       <div className="mb-8 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground">

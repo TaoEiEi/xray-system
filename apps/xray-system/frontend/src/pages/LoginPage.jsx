@@ -4,6 +4,7 @@ import { Stethoscope, Users, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiGet, apiPost } from '../api/client'
 import { getRoleLanding } from '../utils/routes'
+import PasswordInput from '../components/PasswordInput'
 
 // Task 12 — real-auth login page.
 //
@@ -225,15 +226,14 @@ export default function LoginPage() {
             >
               รหัสผ่าน
             </label>
-            <input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              placeholder="••••••••"
-            />
+            <div className="mt-1">
+              <PasswordInput
+                id="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
           </div>
 
           {error && (

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import CasesTable from '../components/CasesTable'
 import SummaryHeader from '../components/SummaryHeader'
 import PaymentModal from '../components/PaymentModal'
+import PaginationBar from '../components/PaginationBar'
 import { usePaymentPreview } from '../hooks/usePaymentPreview'
 import { usePaymentHistory } from '../hooks/usePaymentHistory'
+import { usePagination } from '../hooks/usePagination'
 
 // Task 13: Finance screens backed by real payment endpoints.
 // - FinancePayroll calls GET /api/payment/preview and POST /api/payment/execute
@@ -91,6 +93,7 @@ export function FinancePayroll() {
         loading={loading}
         error={error}
         onRetry={refetch}
+        searchable
         emptyMessage="ไม่มีรายการรอจ่าย — จ่ายครบแล้วสำหรับรอบบิลนี้"
       />
 
@@ -122,6 +125,8 @@ export function FinancePayroll() {
 
 export function FinanceHistory() {
   const { data: batches, loading, error, retry } = usePaymentHistory()
+  const { paginated, page, setPage, totalPages, start, end, total } =
+    usePagination(batches, 25)
   const subtitle = loading
     ? 'กำลังโหลด...'
     : `รวม ${batches.length} รอบการจ่าย`
@@ -146,6 +151,7 @@ export function FinanceHistory() {
           </button>
         </div>
       ) : (
+        <>
         <div className="overflow-hidden rounded-md border border-border bg-background shadow-sm">
           <table className="w-full text-sm">
             <thead>
@@ -161,8 +167,8 @@ export function FinanceHistory() {
               </tr>
             </thead>
             <tbody>
-              {batches.length > 0 ? (
-                batches.map((b) => (
+              {paginated.length > 0 ? (
+                paginated.map((b) => (
                   <tr
                     key={b.batch_id}
                     className="border-t border-border transition-colors duration-200 hover:bg-muted/50"
@@ -209,6 +215,15 @@ export function FinanceHistory() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          setPage={setPage}
+          total={total}
+          start={start}
+          end={end}
+        />
+        </>
       )}
     </section>
   )

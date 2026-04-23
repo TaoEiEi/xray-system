@@ -4,6 +4,7 @@ import { Stethoscope, LogOut } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiPost } from '../api/client'
 import { getRoleLanding } from '../utils/routes'
+import PasswordInput from '../components/PasswordInput'
 
 // Task 12 — forced password-change screen shown when login returns
 // must_change=true. Also reachable on demand later for users who want
@@ -85,16 +86,15 @@ export default function ChangePasswordPage() {
             >
               รหัสผ่านปัจจุบัน
             </label>
-            <input
-              id="current-password"
-              type="password"
-              required
-              autoFocus
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              placeholder="••••••••"
-            />
+            <div className="mt-1">
+              <PasswordInput
+                id="current-password"
+                required
+                autoFocus
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
           </div>
           <div>
             <label
@@ -103,15 +103,15 @@ export default function ChangePasswordPage() {
             >
               รหัสผ่านใหม่
             </label>
-            <input
-              id="new-password"
-              type="password"
-              required
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              placeholder="อย่างน้อย 8 ตัวอักษร"
-            />
+            <div className="mt-1">
+              <PasswordInput
+                id="new-password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="อย่างน้อย 8 ตัวอักษร"
+              />
+            </div>
           </div>
           <div>
             <label
@@ -120,15 +120,15 @@ export default function ChangePasswordPage() {
             >
               ยืนยันรหัสผ่านใหม่
             </label>
-            <input
-              id="confirm-password"
-              type="password"
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง"
-            />
+            <div className="mt-1">
+              <PasswordInput
+                id="confirm-password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง"
+              />
+            </div>
           </div>
 
           {error && (

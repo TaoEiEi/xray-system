@@ -37,6 +37,8 @@ export function DoctorTodo() {
         error={error}
         onRetry={retry}
         showDoctorColumn={false}
+        searchable
+        defaultSort={{ col: 'sla', dir: 'asc' }}
         emptyMessage="ไม่มีงานที่รอการตรวจ"
       />
     </section>
@@ -57,6 +59,7 @@ export function DoctorVerified() {
         error={error}
         onRetry={retry}
         showDoctorColumn={false}
+        searchable
         emptyMessage="ยังไม่มี X-Ray ที่ตรวจแล้ว"
       />
     </section>
@@ -78,6 +81,7 @@ export function DoctorUnmatched() {
         onRetry={retry}
         showDoctorColumn={false}
         showUnmatchedSourceColumn
+        searchable
         emptyMessage="ไม่มีรายการที่ไม่ตรงกัน"
       />
     </section>

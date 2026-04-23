@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import { UserPlus, KeyRound, Copy, CheckCircle2, AlertCircle, ShieldAlert, Shuffle } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { UserPlus, KeyRound, Copy, CheckCircle2, AlertCircle, ShieldAlert, Shuffle, Search } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useAdminUsers } from '../hooks/useAdminUsers'
 import { apiPost } from '../api/client'
 import SummaryHeader from '../components/SummaryHeader'
+import PaginationBar from '../components/PaginationBar'
+import { usePagination } from '../hooks/usePagination'
 
 // Task 14 — admin UI for user management. Wraps Task 12's /api/admin/users
 // CRUD in a clickable interface so the clinic admin doesn't need the CLI.
@@ -55,6 +57,20 @@ export default function AdminUsersPage() {
   const { data: users, loading, error, refetch } = useAdminUsers()
   const [createOpen, setCreateOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState(null) // identifier string or null
+  const [query, setQuery] = useState('')
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return users
+    return users.filter(
+      (u) =>
+        u.identifier.toLowerCase().includes(q) ||
+        (u.role || '').toLowerCase().includes(q),
+    )
+  }, [users, query])
+
+  const { paginated, page, setPage, totalPages, start, end, total } =
+    usePagination(filtered, 25)
 
   if (user && user.role !== 'admin') {
     return (
@@ -88,6 +104,30 @@ export default function AdminUsersPage() {
         </button>
       </div>
 
+      {!loading && !error && (
+        <div className="mb-3 flex items-center gap-2">
+          <div className="relative max-w-md flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ค้นหา: ชื่อผู้ใช้ / บทบาท"
+              className="block w-full rounded-md border border-border bg-background py-1.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              ล้าง
+            </button>
+          )}
+        </div>
+      )}
+
       {error ? (
         <div className="rounded-md border border-destructive/50 bg-background p-6 shadow-sm">
           <p className="font-semibold text-destructive">เกิดข้อผิดพลาด</p>
@@ -101,6 +141,7 @@ export default function AdminUsersPage() {
           </button>
         </div>
       ) : (
+        <>
         <div className="overflow-hidden rounded-md border border-border bg-background shadow-sm">
           <table className="w-full text-sm">
             <thead>
@@ -120,14 +161,16 @@ export default function AdminUsersPage() {
                     กำลังโหลด...
                   </td>
                 </tr>
-              ) : users.length === 0 ? (
+              ) : paginated.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                    ยังไม่มีผู้ใช้
+                    {query.trim()
+                      ? 'ไม่พบผู้ใช้ที่ตรงกับคำค้นหา'
+                      : 'ยังไม่มีผู้ใช้'}
                   </td>
                 </tr>
               ) : (
-                users.map((u) => (
+                paginated.map((u) => (
                   <tr
                     key={u.identifier}
                     className="border-t border-border transition-colors duration-200 hover:bg-muted/50"
@@ -165,6 +208,15 @@ export default function AdminUsersPage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          setPage={setPage}
+          total={total}
+          start={start}
+          end={end}
+        />
+        </>
       )}
 
       {createOpen && (
