@@ -1,0 +1,23 @@
+# Process-local OpenSSL config that re-enables TLS 1.0/1.1 and legacy
+# cipher security level 0. Required because SQL Server 2008 SP4's TDS
+# pre-login packet is encrypted with TLS 1.0 and OpenSSL 3 refuses that
+# by default.
+#
+# Loaded by scripts/smoke_test.py (and future backend code) via the
+# OPENSSL_CONF environment variable — scoped to this Python process only,
+# no system-wide effect.
+#
+# REMOVE or replace in Phase 3 if/when the clinic migrates off SQL 2008.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+Options = UnsafeLegacyRenegotiation
+CipherString = DEFAULT:@SECLEVEL=0
+MinProtocol = TLSv1

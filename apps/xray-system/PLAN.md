@@ -48,7 +48,7 @@
 **Target:** Usable by clinic staff for real Phase 2 workflow by ~2026-05-02 (10-day window from 2026-04-22).
 
 **Tasks:**
-- [ ] Task 9: VPN systemd service + ODBC stack install + DB connectivity smoke test (MVP) — Promote openfortivpn to systemd, install ODBC Driver 17 + uv/pyodbc at `apps/xray-system/backend/`, smoke test `SELECT @@VERSION` on both DBs, 1-page `docs/ops/vpn-recovery.md` runbook. MVP-scoped; observability polish deferred to Phase 3.
+- [x] Task 9: VPN systemd service + ODBC stack install + DB connectivity smoke test (MVP) — Promoted openfortivpn to systemd service (enabled, survives reboot); installed ODBC Driver 18 + uv/pyodbc at `apps/xray-system/backend/`; smoke test passes `SELECT @@VERSION` against both DBs (SQL 2019 on MOR, SQL 2008 SP4 on PCC via process-local `openssl_legacy.cnf` workaround for TLS 1.0 pre-login); 1-page `docs/ops/vpn-recovery.md` committed. Driver bumped from 17 → 18 because MS dropped 17 from the Ubuntu 24.04 repo.
 - [ ] Task 10: Backend scaffolding — FastAPI skeleton at `apps/xray-system/backend/`, config/env loading (pydantic-settings), both MOR + PCC DB engines, first `/health` + `/api/auth/login` endpoints.
 - [ ] Task 11: First vertical slice — One screen (likely Doctor To-Do) backed by real MOR + PCC data end-to-end; frontend swaps mock → real API for that one route.
 
