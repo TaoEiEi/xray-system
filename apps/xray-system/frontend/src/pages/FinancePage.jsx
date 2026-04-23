@@ -3,6 +3,12 @@ import CasesTable from '../components/CasesTable'
 import SummaryHeader from '../components/SummaryHeader'
 import PaymentModal from '../components/PaymentModal'
 import PaginationBar from '../components/PaginationBar'
+import ExportButton from '../components/ExportButton'
+import KpiCards from '../components/KpiCards'
+import MonthCombobox from '../components/MonthCombobox'
+import { useAuth } from '../context/AuthContext'
+import { useBillingMonths } from '../hooks/useBillingMonths'
+import { formatBillingMonth } from '../utils/labels'
 import { usePaymentPreview } from '../hooks/usePaymentPreview'
 import { usePaymentHistory } from '../hooks/usePaymentHistory'
 import { usePagination } from '../hooks/usePagination'
@@ -25,9 +31,14 @@ function formatTimestamp(iso) {
 }
 
 export function FinancePayroll() {
+  const { user } = useAuth()
+  const { months: billingMonths } = useBillingMonths()
   const [billingMonth, setBillingMonth] = useState(currentMonthIso)
   const [modalOpen, setModalOpen] = useState(false)
   const { data, loading, error, refetch } = usePaymentPreview(billingMonth)
+
+  const canExecute = user?.role === 'manager'
+  const canExport = user?.role === 'manager' || user?.role === 'admin'
 
   const records = data?.cases ?? []
   const totalAmount = data?.total_amount ?? 0
@@ -35,11 +46,19 @@ export function FinancePayroll() {
 
   const subtitle = loading
     ? 'กำลังโหลด...'
-    : `รอบบิล ${billingMonth} · X-Ray ที่ตรวจแล้วแต่ยังไม่ได้จ่ายค่าตอบแทน (รวมรายการตกค้าง)`
+    : `รอบบิล ${formatBillingMonth(billingMonth)} · X-Ray ที่ตรวจแล้วแต่ยังไม่ได้จ่ายค่าตอบแทน (รวมรายการตกค้าง)`
 
   return (
     <section>
-      <SummaryHeader title="เงินเดือนแพทย์" subtitle={subtitle} />
+      <div className="flex items-start justify-between gap-4">
+        <SummaryHeader title="เงินเดือนแพทย์" subtitle={subtitle} />
+        {canExport && (
+          <ExportButton
+            path={`/api/export/payment-preview.csv?billing_month=${encodeURIComponent(billingMonth)}`}
+            label={`บันทึกเป็น CSV (รอบ ${formatBillingMonth(billingMonth)})`}
+          />
+        )}
+      </div>
 
       {/* Billing month picker */}
       <div className="mb-6 flex items-center gap-3">
@@ -49,13 +68,15 @@ export function FinancePayroll() {
         >
           รอบบิล
         </label>
-        <input
-          id="billing-month"
-          type="month"
-          value={billingMonth}
-          onChange={(e) => setBillingMonth(e.target.value)}
-          className="rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
+        <div className="w-60">
+          <MonthCombobox
+            id="billing-month"
+            value={billingMonth}
+            onChange={setBillingMonth}
+            months={billingMonths}
+            includeAll={false}
+          />
+        </div>
       </div>
 
       {/* KPI row — shown only when there's something to pay */}
@@ -97,14 +118,14 @@ export function FinancePayroll() {
         emptyMessage="ไม่มีรายการรอจ่าย — จ่ายครบแล้วสำหรับรอบบิลนี้"
       />
 
-      {!loading && !error && records.length > 0 && (
+      {!loading && !error && records.length > 0 && canExecute && (
         <div className="mt-6 flex justify-end">
           <button
             type="button"
             onClick={() => setModalOpen(true)}
             className="cursor-pointer rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            ดำเนินการจ่ายเงิน ({billingMonth})
+            ดำเนินการจ่ายเงิน ({formatBillingMonth(billingMonth)})
           </button>
         </div>
       )}
@@ -124,16 +145,30 @@ export function FinancePayroll() {
 }
 
 export function FinanceHistory() {
+  const { user } = useAuth()
   const { data: batches, loading, error, retry } = usePaymentHistory()
   const { paginated, page, setPage, totalPages, start, end, total } =
     usePagination(batches, 25)
-  const subtitle = loading
-    ? 'กำลังโหลด...'
-    : `รวม ${batches.length} รอบการจ่าย`
+  const canExport = user?.role === 'manager' || user?.role === 'admin'
 
   return (
     <section>
-      <SummaryHeader title="ประวัติการจ่าย" subtitle={subtitle} />
+      <div className="flex items-start justify-between gap-4">
+        <SummaryHeader title="ประวัติการจ่าย" />
+        {canExport && !loading && !error && (
+          <ExportButton
+            path="/api/export/payment-history.csv"
+            label="บันทึกเป็น CSV (ประวัติการจ่ายทั้งหมด)"
+          />
+        )}
+      </div>
+      {!loading && !error && batches.length > 0 && (
+        <KpiCards
+          items={[{ label: 'รอบการจ่าย', value: batches.length }]}
+          cols={3}
+        />
+      )}
+
       {loading ? (
         <div className="rounded-md border border-border bg-background p-12 text-center text-sm text-muted-foreground shadow-sm">
           กำลังโหลด...
@@ -156,7 +191,7 @@ export function FinanceHistory() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3 text-left">Batch ID</th>
+                <th className="px-4 py-3 text-left">รหัสรายการ</th>
                 <th className="px-4 py-3 text-left">รอบบิล</th>
                 <th className="px-4 py-3 text-right">จำนวน</th>
                 <th className="px-4 py-3 text-right">ยอดรวม</th>
@@ -178,7 +213,7 @@ export function FinanceHistory() {
                         {b.batch_id}
                       </code>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{b.billing_month}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{formatBillingMonth(b.billing_month)}</td>
                     <td className="px-4 py-3 text-right font-semibold text-foreground">
                       {b.total_records}
                     </td>

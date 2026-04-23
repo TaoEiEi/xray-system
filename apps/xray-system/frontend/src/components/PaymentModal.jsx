@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 import { apiPost } from '../api/client'
+import { formatBillingMonth } from '../utils/labels'
 
 // Payment confirmation modal with real atomic execution (Task 13).
 //
@@ -103,7 +104,7 @@ export default function PaymentModal({
             </h2>
             <p className="mb-4 text-sm text-muted-foreground">
               คุณต้องการจ่ายค่าตอบแทนแพทย์สำหรับรอบบิล{' '}
-              <span className="font-semibold text-foreground">{billingMonth}</span> หรือไม่?
+              <span className="font-semibold text-foreground">{formatBillingMonth(billingMonth)}</span> หรือไม่?
             </p>
 
             <div className="mb-4 rounded-md bg-muted p-4">
@@ -178,14 +179,14 @@ export default function PaymentModal({
             </h2>
             <div className="w-full rounded-md bg-muted p-4 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Batch ID</span>
+                <span className="text-muted-foreground">รหัสรายการ</span>
                 <code className="rounded bg-background px-1.5 py-0.5 text-xs text-foreground">
                   {batch.batch_id}
                 </code>
               </div>
               <div className="mt-1 flex justify-between">
                 <span className="text-muted-foreground">รอบบิล</span>
-                <span className="font-semibold text-foreground">{batch.billing_month}</span>
+                <span className="font-semibold text-foreground">{formatBillingMonth(batch.billing_month)}</span>
               </div>
               <div className="mt-1 flex justify-between">
                 <span className="text-muted-foreground">จำนวนรายการ</span>

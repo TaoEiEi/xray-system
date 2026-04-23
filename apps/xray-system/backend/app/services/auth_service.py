@@ -18,7 +18,7 @@ from app.config import settings
 from app.db_app import app_db_connection, init_app_db
 
 
-Role = Literal["doctor", "admin"]
+Role = Literal["doctor", "manager", "admin"]
 
 
 _BCRYPT_ROUNDS = 12

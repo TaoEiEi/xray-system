@@ -5,7 +5,9 @@ import { useAdminUsers } from '../hooks/useAdminUsers'
 import { apiPost } from '../api/client'
 import SummaryHeader from '../components/SummaryHeader'
 import PaginationBar from '../components/PaginationBar'
+import KpiCards from '../components/KpiCards'
 import { usePagination } from '../hooks/usePagination'
+import { roleLabel } from '../utils/labels'
 
 // Task 14 — admin UI for user management. Wraps Task 12's /api/admin/users
 // CRUD in a clickable interface so the clinic admin doesn't need the CLI.
@@ -88,12 +90,14 @@ export default function AdminUsersPage() {
     )
   }
 
-  const subtitle = loading ? 'กำลังโหลด...' : `รวม ${users.length} บัญชี`
+  const doctorCount = users.filter((u) => u.role === 'doctor').length
+  const managerCount = users.filter((u) => u.role === 'manager').length
+  const adminCount = users.filter((u) => u.role === 'admin').length
 
   return (
     <section>
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <SummaryHeader title="จัดการผู้ใช้" subtitle={subtitle} />
+      <div className="flex items-start justify-between gap-4">
+        <SummaryHeader title="จัดการผู้ใช้" />
         <button
           type="button"
           onClick={() => setCreateOpen(true)}
@@ -103,6 +107,16 @@ export default function AdminUsersPage() {
           สร้างผู้ใช้ใหม่
         </button>
       </div>
+      {!loading && !error && (
+        <KpiCards
+          items={[
+            { label: 'ทั้งหมด', value: users.length },
+            { label: 'แพทย์', value: doctorCount },
+            { label: 'ผู้จัดการ', value: managerCount },
+            { label: 'ผู้ดูแลระบบ', value: adminCount },
+          ]}
+        />
+      )}
 
       {!loading && !error && (
         <div className="mb-3 flex items-center gap-2">
@@ -181,8 +195,8 @@ export default function AdminUsersPage() {
                       </code>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium capitalize text-primary">
-                        {u.role}
+                      <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        {roleLabel(u.role)}
                       </span>
                     </td>
                     <td className="px-4 py-3">{passwordStateBadge(u.must_change)}</td>
@@ -307,7 +321,7 @@ function CreateUserModal({ onClose, onSuccess }) {
         </div>
         <div>
           <label className="block text-sm font-medium text-foreground">บทบาท</label>
-          <div className="mt-2 flex gap-4">
+          <div className="mt-2 flex flex-wrap gap-4">
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="radio"
@@ -317,6 +331,16 @@ function CreateUserModal({ onClose, onSuccess }) {
                 onChange={(e) => setRole(e.target.value)}
               />
               แพทย์
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="role"
+                value="manager"
+                checked={role === 'manager'}
+                onChange={(e) => setRole(e.target.value)}
+              />
+              ผู้จัดการ
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input

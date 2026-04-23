@@ -1,6 +1,9 @@
 import { useCases } from '../hooks/useCases'
 import CasesTable from '../components/CasesTable'
 import SummaryHeader from '../components/SummaryHeader'
+import ExportButton from '../components/ExportButton'
+import KpiCards from '../components/KpiCards'
+import { useAuth } from '../context/AuthContext'
 
 // Task 11: data source switched from the CASES mock to the real API.
 // Coordinator sees every doctor's cases across the clinic — no
@@ -36,21 +39,40 @@ function countBySla(cases) {
 }
 
 export function CoordinatorCases() {
+  const { user } = useAuth()
   const { data, loading, error, retry } = useCases('all')
   const counts = countBySla(data)
-  const subtitle = loading
-    ? 'กำลังโหลด...'
-    : `รวม ${data.length} รายการ · ล่าช้า ${counts.overdue} · เตือน ${counts.warning} · ปกติ ${counts.onTrack} · เสร็จสิ้น ${counts.completed}`
+  const canExport = user?.role === 'manager' || user?.role === 'admin'
 
   return (
     <section>
-      <SummaryHeader title="ทุกเคส" subtitle={subtitle} />
+      <div className="flex items-start justify-between gap-4">
+        <SummaryHeader title="ทุกเคส" />
+        {canExport && !loading && !error && (
+          <ExportButton
+            path="/api/export/cases.csv?kind=all"
+            label="บันทึกเป็น CSV (ทุกเคส)"
+          />
+        )}
+      </div>
+      {!loading && !error && (
+        <KpiCards
+          items={[
+            { label: 'ทั้งหมด', value: data.length },
+            { label: 'ล่าช้า', value: counts.overdue },
+            { label: 'เตือน', value: counts.warning },
+            { label: 'ปกติ', value: counts.onTrack },
+            { label: 'เสร็จสิ้น', value: counts.completed },
+          ]}
+        />
+      )}
       <CasesTable
         cases={data}
         loading={loading}
         error={error}
         onRetry={retry}
         searchable
+        showPaidColumn
         defaultSort={{ col: 'sla', dir: 'asc' }}
         emptyMessage="ไม่มีเคส"
       />
@@ -59,17 +81,33 @@ export function CoordinatorCases() {
 }
 
 export function CoordinatorUnmatched() {
+  const { user } = useAuth()
   const { data, loading, error, retry } = useCases('unmatched_all')
   const sorted = sortUnmatched(data)
   const morOnly = data.filter((c) => c.unmatched_source === 'MOR only').length
   const pccOnly = data.filter((c) => c.unmatched_source === 'PCC only').length
-  const subtitle = loading
-    ? 'กำลังโหลด...'
-    : `รวม ${data.length} รายการที่ไม่ตรงกัน · MOR only: ${morOnly} · PCC only: ${pccOnly}`
+  const canExport = user?.role === 'manager' || user?.role === 'admin'
 
   return (
     <section>
-      <SummaryHeader title="รายการที่ไม่ตรงกัน" subtitle={subtitle} />
+      <div className="flex items-start justify-between gap-4">
+        <SummaryHeader title="รายการที่ไม่ตรงกัน" />
+        {canExport && !loading && !error && (
+          <ExportButton
+            path="/api/export/cases.csv?kind=unmatched_all"
+            label="บันทึกเป็น CSV (รายการไม่ตรงกัน)"
+          />
+        )}
+      </div>
+      {!loading && !error && (
+        <KpiCards
+          items={[
+            { label: 'ทั้งหมด', value: data.length },
+            { label: 'MOR only', value: morOnly },
+            { label: 'PCC only', value: pccOnly },
+          ]}
+        />
+      )}
       <CasesTable
         cases={sorted}
         loading={loading}

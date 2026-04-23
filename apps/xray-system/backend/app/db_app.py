@@ -27,7 +27,7 @@ APP_DB_PATH = APP_DB_DIR / "cusdc_xray_app.db"
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_credentials (
     identifier        TEXT    PRIMARY KEY,
-    role              TEXT    NOT NULL CHECK (role IN ('doctor', 'admin')),
+    role              TEXT    NOT NULL CHECK (role IN ('doctor', 'manager', 'admin')),
     password_hash     TEXT    NOT NULL,
     must_change       INTEGER NOT NULL DEFAULT 1 CHECK (must_change IN (0, 1)),
     created_at        TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -65,10 +65,46 @@ CREATE INDEX IF NOT EXISTS idx_payment_batches_billing_month ON payment_batches(
 """
 
 
+def _migrate_user_credentials_for_manager(conn: sqlite3.Connection) -> None:
+    """Task 16 migration: expand user_credentials.CHECK to allow 'manager'.
+
+    SQLite doesn't permit ALTER of CHECK constraints, so we recreate the
+    table if the existing CREATE TABLE doesn't mention 'manager'.
+    Idempotent: no-op on fresh installs (table doesn't exist yet) and
+    on already-migrated DBs.
+    """
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='user_credentials'"
+    ).fetchone()
+    if row is None:
+        return
+    existing_sql = row[0] or ""
+    if "'manager'" in existing_sql:
+        return  # already migrated
+    conn.executescript(
+        """
+        CREATE TABLE _user_credentials_new (
+            identifier        TEXT    PRIMARY KEY,
+            role              TEXT    NOT NULL CHECK (role IN ('doctor', 'manager', 'admin')),
+            password_hash     TEXT    NOT NULL,
+            must_change       INTEGER NOT NULL DEFAULT 1 CHECK (must_change IN (0, 1)),
+            created_at        TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_login_at     TEXT
+        );
+        INSERT INTO _user_credentials_new
+            SELECT identifier, role, password_hash, must_change, created_at, last_login_at
+            FROM user_credentials;
+        DROP TABLE user_credentials;
+        ALTER TABLE _user_credentials_new RENAME TO user_credentials;
+        """
+    )
+
+
 def init_app_db() -> None:
-    """Create the data directory and apply schema. Idempotent."""
+    """Create the data directory, run migrations, apply schema. Idempotent."""
     APP_DB_DIR.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(APP_DB_PATH) as conn:
+        _migrate_user_credentials_for_manager(conn)
         conn.executescript(SCHEMA_SQL)
         conn.commit()
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Stethoscope, Users, ShieldCheck } from 'lucide-react'
+import { Stethoscope, Users, ShieldCheck, UserCog } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiGet, apiPost } from '../api/client'
 import { getRoleLanding } from '../utils/routes'
 import PasswordInput from '../components/PasswordInput'
+import Combobox from '../components/Combobox'
 
 // Task 12 — real-auth login page.
 //
@@ -25,7 +26,10 @@ export default function LoginPage() {
   const [doctors, setDoctors] = useState([])
   const [doctorsLoading, setDoctorsLoading] = useState(false)
   const [doctorCode, setDoctorCode] = useState('')
-  const [adminUsername, setAdminUsername] = useState('admin')
+  // Manager + admin both use typed identifier; tracked per-mode so
+  // switching tabs doesn't stomp the other.
+  const [managerUsername, setManagerUsername] = useState('')
+  const [adminUsername, setAdminUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -71,8 +75,10 @@ export default function LoginPage() {
     e.preventDefault()
     setError('')
 
-    const identifier =
-      mode === 'doctor' ? doctorCode : adminUsername.trim()
+    let identifier = ''
+    if (mode === 'doctor') identifier = doctorCode
+    else if (mode === 'manager') identifier = managerUsername.trim()
+    else if (mode === 'admin') identifier = adminUsername.trim()
     if (!identifier) {
       setError(mode === 'doctor' ? 'กรุณาเลือกแพทย์' : 'กรุณากรอกชื่อผู้ใช้')
       return
@@ -160,6 +166,17 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={() => {
+              setMode('manager')
+              setError('')
+            }}
+            className={tabClasses(mode === 'manager')}
+          >
+            <UserCog className="h-4 w-4" />
+            ผู้จัดการ
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setMode('admin')
               setError('')
             }}
@@ -180,23 +197,43 @@ export default function LoginPage() {
               >
                 เลือกแพทย์
               </label>
-              <select
-                id="doctor-select"
-                value={doctorCode}
-                onChange={(e) => setDoctorCode(e.target.value)}
-                disabled={doctorsLoading || doctors.length === 0}
-                className="mt-1 block w-full cursor-pointer rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
+              <div className="mt-1">
+                <Combobox
+                  id="doctor-select"
+                  options={doctors.map((d) => ({
+                    value: d.doctor_code,
+                    label: d.doctor_name,
+                  }))}
+                  value={doctorCode}
+                  onChange={setDoctorCode}
+                  disabled={doctorsLoading || doctors.length === 0}
+                  placeholder={
+                    doctorsLoading
+                      ? 'กำลังโหลด...'
+                      : doctors.length === 0
+                        ? 'ยังไม่มีแพทย์ที่เปิดใช้งาน'
+                        : 'เลือกแพทย์'
+                  }
+                />
+              </div>
+            </div>
+          ) : mode === 'manager' ? (
+            <div>
+              <label
+                htmlFor="manager-username"
+                className="block text-sm font-medium text-foreground"
               >
-                {doctorsLoading && <option>กำลังโหลด...</option>}
-                {!doctorsLoading && doctors.length === 0 && (
-                  <option>ยังไม่มีแพทย์ที่เปิดใช้งาน</option>
-                )}
-                {doctors.map((d) => (
-                  <option key={d.doctor_code} value={d.doctor_code}>
-                    {d.doctor_name}
-                  </option>
-                ))}
-              </select>
+                ชื่อผู้ใช้
+              </label>
+              <input
+                id="manager-username"
+                type="text"
+                required
+                autoFocus
+                value={managerUsername}
+                onChange={(e) => setManagerUsername(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
             </div>
           ) : (
             <div>
@@ -214,7 +251,6 @@ export default function LoginPage() {
                 value={adminUsername}
                 onChange={(e) => setAdminUsername(e.target.value)}
                 className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                placeholder="admin"
               />
             </div>
           )}

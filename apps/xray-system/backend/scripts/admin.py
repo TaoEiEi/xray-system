@@ -114,7 +114,7 @@ def main() -> int:
     p_create.add_argument("--identifier", required=True)
     p_create.add_argument("--password", required=True)
     p_create.add_argument(
-        "--role", choices=["doctor", "admin"], default="doctor"
+        "--role", choices=["doctor", "manager", "admin"], default="doctor"
     )
     p_create.set_defaults(func=_cmd_create_user)
 

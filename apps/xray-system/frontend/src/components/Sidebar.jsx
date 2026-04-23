@@ -12,10 +12,14 @@ import {
   KeyRound,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { roleLabel } from '../utils/labels'
 
-// Role-aware navigation. Doctor + admin are the live roles; the legacy
-// coordinator and finance keys are defensive aliases that map to the
-// overview nav without the admin-only management link.
+// Role-aware navigation.
+//
+// Three live roles as of Task 16: doctor / manager / admin. Manager
+// sees the clinical+finance overview but not /admin/users; admin sees
+// everything including /admin/users. Legacy coordinator + finance keys
+// alias to manager's nav for defense against any lingering references.
 
 const OVERVIEW_NAV = [
   { to: '/coordinator/cases', label: 'ทุกเคส', Icon: ClipboardList },
@@ -35,6 +39,7 @@ const NAV_BY_ROLE = {
     { to: '/doctor/verified', label: 'ตรวจแล้ว', Icon: CheckCircle2 },
     { to: '/doctor/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
   ],
+  manager: OVERVIEW_NAV,
   admin: ADMIN_NAV,
   coordinator: OVERVIEW_NAV,
   finance: OVERVIEW_NAV,
@@ -83,8 +88,8 @@ export default function Sidebar() {
       <div className="mt-auto rounded-md border border-border bg-background p-4">
         <p className="font-display text-sm font-semibold text-foreground">{user.name}</p>
         <p className="mt-1 text-xs text-muted-foreground">{user.identifier}</p>
-        <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary capitalize">
-          {user.role}
+        <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          {roleLabel(user.role)}
         </span>
         <Link
           to="/change-password"

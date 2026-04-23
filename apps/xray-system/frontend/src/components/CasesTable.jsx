@@ -50,6 +50,7 @@ export default function CasesTable({
   cases = [],
   showDoctorColumn = true,
   showUnmatchedSourceColumn = false,
+  showPaidColumn = false,
   emptyMessage = 'ไม่มีข้อมูล',
   loading = false,
   error = null,
@@ -89,15 +90,24 @@ export default function CasesTable({
       copy.sort(
         (a, b) => dir * (a.registed_date ?? '').localeCompare(b.registed_date ?? ''),
       )
+    } else if (sortCol === 'fee') {
+      copy.sort(
+        (a, b) => dir * ((a.doctor_fee_20 ?? 0) - (b.doctor_fee_20 ?? 0)),
+      )
     } else if (sortCol === 'sla') {
       copy.sort((a, b) => {
         const aRank = SLA_ORDER[a.sla_status] ?? 99
         const bRank = SLA_ORDER[b.sla_status] ?? 99
         if (aRank !== bRank) return dir * (aRank - bRank)
-        // Same bucket → oldest (highest aging) first on asc, newest on desc
+        // Same bucket → secondary sort by aging_days.
+        // Active buckets (Overdue/Warning/On Track): oldest first on ASC
+        //   (most urgent at top).
+        // Completed bucket: newest first on ASC (old completions are
+        //   stale history, recent ones are more relevant).
         const aAge = a.aging_days ?? 0
         const bAge = b.aging_days ?? 0
-        return dir * (bAge - aAge)
+        const isCompleted = a.sla_status === 'Completed'
+        return dir * (isCompleted ? aAge - bAge : bAge - aAge)
       })
     }
     return copy
@@ -136,7 +146,10 @@ export default function CasesTable({
 
   const hasCases = paginated.length > 0
   const columnCount =
-    6 + (showDoctorColumn ? 1 : 0) + (showUnmatchedSourceColumn ? 1 : 0)
+    7 +
+    (showDoctorColumn ? 1 : 0) +
+    (showUnmatchedSourceColumn ? 1 : 0) +
+    (showPaidColumn ? 1 : 0)
 
   const sortIcon = (col) => {
     if (sortCol !== col)
@@ -181,10 +194,21 @@ export default function CasesTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <th className="px-4 py-3 text-left">Patient</th>
+              <th className="px-4 py-3 text-left">ผู้ป่วย</th>
               <th className="px-4 py-3 text-left">X-Ray</th>
-              <th className="px-4 py-3 text-left">Pricing</th>
-              <th className="px-4 py-3 text-right">Price</th>
+              <th className="px-4 py-3 text-left">บริการ</th>
+              <th className="px-4 py-3 text-right">ราคาเต็ม</th>
+              <th className="px-4 py-3 text-right">
+                <button
+                  type="button"
+                  onClick={() => handleSortClick('fee')}
+                  className={sortableHeaderClasses}
+                  title="คลิกเพื่อเรียงตามค่าตอบแทน"
+                >
+                  ค่าตอบแทน (20%)
+                  {sortIcon('fee')}
+                </button>
+              </th>
               <th className="px-4 py-3 text-left">
                 <button
                   type="button"
@@ -192,12 +216,12 @@ export default function CasesTable({
                   className={sortableHeaderClasses}
                   title="คลิกเพื่อเรียงตามวันที่ลงทะเบียน"
                 >
-                  Registered
+                  วันที่ลงทะเบียน
                   {sortIcon('registered')}
                 </button>
               </th>
-              {showDoctorColumn && <th className="px-4 py-3 text-left">Doctor</th>}
-              {showUnmatchedSourceColumn && <th className="px-4 py-3 text-left">Source</th>}
+              {showDoctorColumn && <th className="px-4 py-3 text-left">แพทย์</th>}
+              {showUnmatchedSourceColumn && <th className="px-4 py-3 text-left">แหล่งข้อมูล</th>}
               <th className="px-4 py-3 text-left">
                 <button
                   type="button"
@@ -209,6 +233,7 @@ export default function CasesTable({
                   {sortIcon('sla')}
                 </button>
               </th>
+              {showPaidColumn && <th className="px-4 py-3 text-left">สถานะจ่าย</th>}
             </tr>
           </thead>
           <tbody>
@@ -235,8 +260,13 @@ export default function CasesTable({
                     )}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{c.pricing_name || ''}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-foreground">
+                  <td className="px-4 py-3 text-right text-muted-foreground">
                     {c.price != null ? `฿${thaiNumber.format(c.price)}` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold text-primary">
+                    {c.doctor_fee_20 != null
+                      ? `฿${thaiNumber.format(c.doctor_fee_20)}`
+                      : '—'}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{c.registed_date || ''}</td>
                   {showDoctorColumn && (
@@ -255,6 +285,23 @@ export default function CasesTable({
                       </div>
                     )}
                   </td>
+                  {showPaidColumn && (
+                    <td className="px-4 py-3">
+                      {c.sla_status === 'Completed' ? (
+                        c.is_paid ? (
+                          <span className="inline-flex items-center rounded-full bg-success px-2.5 py-0.5 text-xs font-semibold text-white">
+                            จ่ายแล้ว
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-warning/20 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                            รอจ่าย
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))
             ) : (

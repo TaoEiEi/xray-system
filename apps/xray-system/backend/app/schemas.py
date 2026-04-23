@@ -39,6 +39,13 @@ class Case(BaseModel):
     must_verify_by_date: Optional[date] = None
     unmatched_source: Optional[UnmatchedSource] = None
     match_key: Optional[str] = None
+    # Task 16 polish: payment status from App DB payment_history.
+    # Lookup is per-request — not expensive at clinic scale.
+    is_paid: bool = False
+    # When is_paid, this carries the billing_month label from the batch
+    # that paid it (YYYY-MM). Used by the doctor self-audit filter so
+    # doctors can check "did I get ฿X in March's batch?"
+    paid_billing_month: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

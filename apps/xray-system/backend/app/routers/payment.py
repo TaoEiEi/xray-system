@@ -13,7 +13,8 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from app.auth import CurrentAdminDep
+from app.auth import CurrentManagerDep, CurrentManagerOrAdminDep, CurrentUserDep
+from app.db_app import app_db_connection
 from app.schemas import Case
 from app.services import payment_service
 
@@ -39,7 +40,7 @@ class PaymentPreviewResponse(BaseModel):
 
 @router.get("/preview", response_model=PaymentPreviewResponse)
 def preview(
-    _: CurrentAdminDep,
+    _: CurrentManagerOrAdminDep,
     billing_month: str = Query(..., min_length=7, max_length=7, pattern=r"^\d{4}-\d{2}$"),
 ) -> PaymentPreviewResponse:
     cases = payment_service.get_unpaid_verified_cases()
@@ -72,11 +73,13 @@ class BatchRecord(BaseModel):
 
 
 @router.post("/execute", response_model=BatchRecord)
-def execute(body: ExecuteRequest, admin: CurrentAdminDep) -> BatchRecord:
+def execute(body: ExecuteRequest, manager: CurrentManagerDep) -> BatchRecord:
+    """Execute a payment batch. Manager-only (admin gets 403) — keeps
+    user-management authority separated from payroll execution."""
     try:
         batch = payment_service.execute_batch(
             billing_month=body.billing_month,
-            executed_by=admin.identifier,
+            executed_by=manager.identifier,
             notes=body.notes,
         )
     except ValueError as e:
@@ -96,5 +99,33 @@ def execute(body: ExecuteRequest, admin: CurrentAdminDep) -> BatchRecord:
 
 
 @router.get("/history", response_model=list[BatchRecord])
-def history(_: CurrentAdminDep) -> list[BatchRecord]:
+def history(_: CurrentManagerOrAdminDep) -> list[BatchRecord]:
     return [BatchRecord(**b) for b in payment_service.list_batches()]
+
+
+@router.get("/months", response_model=list[str])
+def list_billing_months(user: CurrentUserDep) -> list[str]:
+    """Distinct billing_months with at least one executed batch.
+
+    Doctors see only months where THEY have been paid (their own
+    self-audit scope). Managers and admins see all months.
+    Newest first.
+    """
+    with app_db_connection() as conn:
+        if user.role == "doctor":
+            cur = conn.execute(
+                """
+                SELECT DISTINCT pb.billing_month
+                FROM payment_batches pb
+                JOIN payment_history ph ON ph.batch_id = pb.batch_id
+                WHERE ph.doctor_code = ?
+                ORDER BY pb.billing_month DESC
+                """,
+                (user.identifier,),
+            )
+        else:
+            cur = conn.execute(
+                "SELECT DISTINCT billing_month FROM payment_batches "
+                "ORDER BY billing_month DESC"
+            )
+        return [row["billing_month"] for row in cur.fetchall()]

@@ -257,7 +257,9 @@ def _date_or_none(v: object) -> object:
     return v
 
 
-def matched_to_cases(df: pd.DataFrame) -> list[dict]:
+def matched_to_cases(
+    df: pd.DataFrame, paid_info: dict[str, str] | set[str] | None = None
+) -> list[dict]:
     """Flatten merged matched rows to frontend-shaped case dicts.
 
     Merge column suffixes (_mor/_pcc) collapse here — PCC side owns SLA,
@@ -265,9 +267,22 @@ def matched_to_cases(df: pd.DataFrame) -> list[dict]:
     and patient fields. Doctor code comes from MOR (authoritative for
     billing). All scalar fields are coerced to frontend-safe types —
     int HN from PCC gets stringified, NaN/NaT become None.
+
+    `paid_info` is either a dict `{match_key: billing_month}` (full info)
+    or a set of match_keys (is_paid only, no billing month). When given,
+    each case's `is_paid` and `paid_billing_month` are populated.
     """
+    if paid_info is None:
+        paid_map: dict[str, str] = {}
+    elif isinstance(paid_info, set):
+        paid_map = {k: "" for k in paid_info}
+    else:
+        paid_map = paid_info
+
     out: list[dict] = []
     for _, r in df.iterrows():
+        match_key = _s(r.get("match_key"))
+        is_paid = bool(match_key) and match_key in paid_map
         out.append(
             {
                 "hn": _s(r.get("hn_mor", r.get("hn"))),
@@ -285,7 +300,9 @@ def matched_to_cases(df: pd.DataFrame) -> list[dict]:
                 "aging_days": _i(r.get("aging_days")),
                 "must_verify_by_date": _date_or_none(r.get("must_verify_by_date")),
                 "unmatched_source": _s(r.get("unmatched_source")),
-                "match_key": _s(r.get("match_key")),
+                "match_key": match_key,
+                "is_paid": is_paid,
+                "paid_billing_month": paid_map.get(match_key) or None if is_paid else None,
             }
         )
     return out

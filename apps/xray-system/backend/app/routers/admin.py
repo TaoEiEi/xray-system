@@ -43,7 +43,7 @@ def list_users(_: CurrentAdminDep) -> list[UserInfo]:
 class CreateUserRequest(BaseModel):
     identifier: str = Field(..., min_length=1)
     initial_password: str = Field(..., min_length=1)
-    role: Literal["doctor", "admin"] = "doctor"
+    role: Literal["doctor", "manager", "admin"] = "doctor"
 
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)

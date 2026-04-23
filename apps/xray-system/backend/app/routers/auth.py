@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=1)
     password: str = Field(..., min_length=1)
-    mode: Literal["doctor", "admin"]
+    mode: Literal["doctor", "manager", "admin"]
 
 
 class LoginResponse(BaseModel):

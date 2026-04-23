@@ -16,7 +16,7 @@ from app.services.auth_service import decode_token
 
 class CurrentUser(BaseModel):
     identifier: str
-    role: Literal["doctor", "admin"]
+    role: Literal["doctor", "manager", "admin"]
 
 
 async def require_user(
@@ -41,7 +41,7 @@ async def require_user(
         )
     identifier = claims.get("sub")
     role = claims.get("role")
-    if not identifier or role not in ("doctor", "admin"):
+    if not identifier or role not in ("doctor", "manager", "admin"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Malformed token claims",
@@ -60,5 +60,35 @@ async def require_admin(
     return user
 
 
+async def require_manager(
+    user: Annotated[CurrentUser, Depends(require_user)],
+) -> CurrentUser:
+    """Strict manager-only — used for payment execute.
+
+    Intentionally excludes admin: separation of duties means whoever
+    holds user-management authority cannot also authorize payroll.
+    """
+    if user.role != "manager":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Manager role required",
+        )
+    return user
+
+
+async def require_manager_or_admin(
+    user: Annotated[CurrentUser, Depends(require_user)],
+) -> CurrentUser:
+    """View-level gate for cross-doctor and payment-preview pages."""
+    if user.role not in ("manager", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Manager or admin role required",
+        )
+    return user
+
+
 CurrentUserDep = Annotated[CurrentUser, Depends(require_user)]
 CurrentAdminDep = Annotated[CurrentUser, Depends(require_admin)]
+CurrentManagerDep = Annotated[CurrentUser, Depends(require_manager)]
+CurrentManagerOrAdminDep = Annotated[CurrentUser, Depends(require_manager_or_admin)]
