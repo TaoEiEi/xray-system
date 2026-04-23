@@ -7,13 +7,18 @@ are.
 
 UNIQUE(match_key) on payment_history is the structural double-pay
 guard — this module's pre-flight checks are belt-and-suspenders.
+
+Task 14.5: preview also enforces `registed_date >= PAYMENT_CUTOFF_DATE`
+so old-system cases (pre-cutoff) never enter our payment flow.
 """
 
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from typing import TypedDict
 
+from app.config import settings
 from app.db_app import app_db_connection, init_app_db
 from app.services.query import get_merged_cases, matched_to_cases
 
@@ -43,16 +48,32 @@ def _already_paid_match_keys() -> set[str]:
         return {row["match_key"] for row in cur.fetchall()}
 
 
+def _is_on_or_after_cutoff(registed_date: object, cutoff: date) -> bool:
+    """Tolerant comparison — registed_date may be date, str, or None."""
+    if registed_date is None:
+        return False
+    if isinstance(registed_date, date):
+        return registed_date >= cutoff
+    if isinstance(registed_date, str):
+        try:
+            return date.fromisoformat(registed_date[:10]) >= cutoff
+        except ValueError:
+            return False
+    return False
+
+
 def get_unpaid_verified_cases() -> list[dict]:
     """Return matched verified cases that have not yet been paid.
 
     Carry-forward is automatic: any case with a verify_date that is not
-    in payment_history appears here regardless of month. The admin picks
-    the billing_month label at execute time.
+    in payment_history appears here regardless of month, as long as it
+    was registered on/after PAYMENT_CUTOFF_DATE. Cases registered before
+    cutoff were handled by the old system and never enter our preview.
     """
     merged = get_merged_cases()
     matched = matched_to_cases(merged["matched"])
     paid = _already_paid_match_keys()
+    cutoff = settings.payment_cutoff_date
     return [
         c
         for c in matched
@@ -60,6 +81,7 @@ def get_unpaid_verified_cases() -> list[dict]:
         and c.get("match_key")
         and c.get("match_key") not in paid
         and c.get("doctor_fee_20") is not None
+        and _is_on_or_after_cutoff(c.get("registed_date"), cutoff)
     ]
 
 

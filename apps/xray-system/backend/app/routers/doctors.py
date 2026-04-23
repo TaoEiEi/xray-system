@@ -4,6 +4,8 @@ Unauthenticated: the login page needs this to populate the dropdown
 before the user has a token. The response only carries doctor_code +
 display name + whether they have a password set (UI hint, not
 authoritative).
+
+When APP_MODE=dev, pulls the roster from dev_fixtures instead of MOR.
 """
 
 from __future__ import annotations
@@ -11,8 +13,9 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.db import connect_mor
+from app.config import settings
 from app.db_app import app_db_connection
+from app.dev_fixtures import list_doctors_dev
 
 
 router = APIRouter(prefix="/api/doctors", tags=["doctors"])
@@ -48,23 +51,27 @@ def list_doctors(include_unonboarded: bool = False) -> list[DoctorInfo]:
     if not include_unonboarded and not credentialed:
         return []
 
-    # Active doctors from MOR (core_doctor). Filter empty codes and
-    # dedupe — clinic staff sometimes appears twice with different
-    # internal IDs.
+    # Roster source depends on mode
     seen: dict[str, str] = {}
-    with connect_mor() as cxn:
-        cur = cxn.cursor()
-        cur.execute(
-            "SELECT code, first_name, last_name "
-            "FROM core_doctor "
-            "WHERE code IS NOT NULL AND LTRIM(RTRIM(code)) <> '' "
-            "ORDER BY first_name, last_name"
-        )
-        for code, first_name, last_name in cur.fetchall():
-            code = (code or "").strip()
-            name = f"{(first_name or '').strip()} {(last_name or '').strip()}".strip()
-            if code and code not in seen:
-                seen[code] = name or code
+    if settings.app_mode == "dev":
+        for code, name in list_doctors_dev():
+            seen[code] = name
+    else:
+        from app.db import connect_mor  # lazy — only in prod
+
+        with connect_mor() as cxn:
+            cur = cxn.cursor()
+            cur.execute(
+                "SELECT code, first_name, last_name "
+                "FROM core_doctor "
+                "WHERE code IS NOT NULL AND LTRIM(RTRIM(code)) <> '' "
+                "ORDER BY first_name, last_name"
+            )
+            for code, first_name, last_name in cur.fetchall():
+                code = (code or "").strip()
+                name = f"{(first_name or '').strip()} {(last_name or '').strip()}".strip()
+                if code and code not in seen:
+                    seen[code] = name or code
 
     # Decide which codes to include
     if include_unonboarded:

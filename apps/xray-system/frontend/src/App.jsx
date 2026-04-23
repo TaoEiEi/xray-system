@@ -6,6 +6,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage'
 import { DoctorTodo, DoctorVerified, DoctorUnmatched } from './pages/DoctorPage'
 import { CoordinatorCases, CoordinatorUnmatched } from './pages/CoordinatorPage'
 import { FinancePayroll, FinanceHistory } from './pages/FinancePage'
+import AdminUsersPage from './pages/AdminUsersPage'
 import { getRoleLanding } from './utils/routes'
 
 function IndexRedirect() {
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/finance/cases" element={<CoordinatorCases />} />
             <Route path="/finance/unmatched" element={<CoordinatorUnmatched />} />
             <Route path="/finance/history" element={<FinanceHistory />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

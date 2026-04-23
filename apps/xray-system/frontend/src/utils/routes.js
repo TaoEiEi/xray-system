@@ -7,11 +7,11 @@ export function getRoleLanding(role) {
   switch (role) {
     case 'doctor':
       return '/doctor/todo'
-    // Phase 2 Task 12: admin is the new privileged role. Task 14 will
-    // introduce a proper /admin landing; for now admin gets the
-    // coordinator overview which already lists all cases.
+    // Task 14: admin now has a proper landing — user management is the
+    // primary admin action; overview + finance are navigated-to via the
+    // sidebar.
     case 'admin':
-      return '/coordinator/cases'
+      return '/admin/users'
     // Legacy Phase 1 roles — retained in case any path still maps them.
     case 'coordinator':
       return '/coordinator/cases'

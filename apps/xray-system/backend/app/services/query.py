@@ -4,6 +4,9 @@ Implements the spec in `docs/research/cusdc-xray-spec-v1.md` lines 306–461.
 MOR is the master side; PCC is merged via positional row_num within each
 match_key group. Unmatched records (MOR-only, PCC-only) are detected and
 tagged accordingly.
+
+When APP_MODE=dev, `get_merged_cases` returns synthetic fixtures instead
+of hitting MOR/PCC. See `app/dev_fixtures.py`.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ from typing import TypedDict
 import pandas as pd
 
 from app.config import settings
-from app.db import connect_mor, connect_pcc
+from app.dev_fixtures import get_merged_cases_dev
 
 
 MOR_QUERY = """
@@ -120,11 +123,15 @@ def _be_int(d: date) -> int:
 
 
 def _read_mor(start_date: date) -> pd.DataFrame:
+    from app.db import connect_mor  # lazy — only in prod mode
+
     with connect_mor() as cxn:
         return pd.read_sql(MOR_QUERY, cxn, params=[start_date])
 
 
 def _read_pcc(start_date: date) -> pd.DataFrame:
+    from app.db import connect_pcc  # lazy — only in prod mode
+
     with connect_pcc() as cxn:
         return pd.read_sql(PCC_QUERY, cxn, params=[_be_int(start_date)])
 
@@ -135,9 +142,14 @@ def get_merged_cases(start_date: date | None = None) -> MergedResult:
     MOR is the master — matched row count always equals MOR row count.
     Returns three DataFrames: matched (MOR+PCC inner), unmatched_mor_only,
     unmatched_pcc_only. Unmatched-source tags are added to each frame.
+
+    When APP_MODE=dev, bypasses MSSQL and returns synthetic fixtures.
     """
     if start_date is None:
         start_date = date.today() - timedelta(days=settings.cases_default_lookback_days)
+
+    if settings.app_mode == "dev":
+        return get_merged_cases_dev(start_date)
 
     mor_df = _read_mor(start_date)
     pcc_df = _read_pcc(start_date)

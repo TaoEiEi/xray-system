@@ -1,12 +1,17 @@
 """Env-driven configuration for the CUSDC X-Ray backend.
 
-Loads .env from the backend root. Phase 2 MVP: shared credentials, legacy
-TLS workaround for SQL Server 2008. Phase 3 should harden this.
+Loads .env from the backend root.
+
+APP_MODE controls whether the backend talks to real MSSQL (prod) or
+serves synthetic fixtures (dev). Dev mode makes MSSQL_* values optional
+so a development machine doesn't need to hold clinic credentials.
 """
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,20 +26,23 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # MOR (billing) — SQL Server 2019
-    mssql_mor_host: str
+    # Data-source mode
+    app_mode: Literal["dev", "prod"] = "dev"
+
+    # MOR (billing) — optional in dev, required at prod deploy time
+    mssql_mor_host: str = ""
     mssql_mor_port: int = 1433
-    mssql_mor_db: str
-    mssql_mor_user: str
-    mssql_mor_pwd: str
+    mssql_mor_db: str = "cudent_staging"
+    mssql_mor_user: str = ""
+    mssql_mor_pwd: str = ""
     mssql_mor_encrypt: str = "optional"
 
-    # PCC (clinical) — SQL Server 2008 SP4
-    mssql_pcc_host: str
+    # PCC (clinical) — optional in dev
+    mssql_pcc_host: str = ""
     mssql_pcc_port: int = 1433
-    mssql_pcc_db: str
-    mssql_pcc_user: str
-    mssql_pcc_pwd: str
+    mssql_pcc_db: str = "dentdms"
+    mssql_pcc_user: str = ""
+    mssql_pcc_pwd: str = ""
     mssql_pcc_encrypt: str = "no"
 
     mssql_trust_server_cert: str = "yes"
@@ -61,6 +69,11 @@ class Settings(BaseSettings):
     admin_contact_text: str = (
         "ติดต่อผู้ดูแลระบบเพื่อรีเซ็ตรหัสผ่าน (แทนที่ข้อความนี้ด้วยข้อมูลติดต่อจริง)"
     )
+
+    # Only cases with registed_date >= this date are eligible for
+    # payment preview. Cases registered earlier were paid by the old
+    # system and must not be re-paid.
+    payment_cutoff_date: date = date(2026, 5, 1)
 
 
 settings = Settings()

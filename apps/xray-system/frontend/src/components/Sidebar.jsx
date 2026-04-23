@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import {
   Stethoscope,
   ListTodo,
@@ -8,21 +8,25 @@ import {
   ClipboardList,
   History,
   LogOut,
+  Users,
+  KeyRound,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
-// Role-aware navigation. Each role sees a different set of links.
-//
-// Task 12 collapsed Phase 1's three roles (doctor/coordinator/finance)
-// to two: doctor and admin. Admin sees the coordinator+finance-style
-// overview plus (when Task 14 lands) a user-management page. The
-// legacy coordinator and finance keys are kept so lingering references
-// don't crash; they alias to the admin nav.
-const ADMIN_NAV = [
+// Role-aware navigation. Doctor + admin are the live roles; the legacy
+// coordinator and finance keys are defensive aliases that map to the
+// overview nav without the admin-only management link.
+
+const OVERVIEW_NAV = [
   { to: '/coordinator/cases', label: 'ทุกเคส', Icon: ClipboardList },
   { to: '/coordinator/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
   { to: '/finance/payroll', label: 'เงินเดือนแพทย์', Icon: Wallet },
   { to: '/finance/history', label: 'ประวัติการจ่าย', Icon: History },
+]
+
+const ADMIN_NAV = [
+  { to: '/admin/users', label: 'จัดการผู้ใช้', Icon: Users },
+  ...OVERVIEW_NAV,
 ]
 
 const NAV_BY_ROLE = {
@@ -32,8 +36,8 @@ const NAV_BY_ROLE = {
     { to: '/doctor/unmatched', label: 'ไม่ตรงกัน', Icon: AlertTriangle },
   ],
   admin: ADMIN_NAV,
-  coordinator: ADMIN_NAV,
-  finance: ADMIN_NAV,
+  coordinator: OVERVIEW_NAV,
+  finance: OVERVIEW_NAV,
 }
 
 export default function Sidebar() {
@@ -82,10 +86,17 @@ export default function Sidebar() {
         <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary capitalize">
           {user.role}
         </span>
+        <Link
+          to="/change-password"
+          className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground"
+        >
+          <KeyRound className="h-3.5 w-3.5" />
+          เปลี่ยนรหัสผ่าน
+        </Link>
         <button
           type="button"
           onClick={logout}
-          className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground"
+          className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground"
         >
           <LogOut className="h-3.5 w-3.5" />
           ออกจากระบบ

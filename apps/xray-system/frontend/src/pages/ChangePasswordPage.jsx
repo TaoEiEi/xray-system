@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Stethoscope } from 'lucide-react'
+import { Stethoscope, LogOut } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiPost } from '../api/client'
 import { getRoleLanding } from '../utils/routes'
@@ -8,9 +8,14 @@ import { getRoleLanding } from '../utils/routes'
 // Task 12 — forced password-change screen shown when login returns
 // must_change=true. Also reachable on demand later for users who want
 // to rotate their password voluntarily.
+//
+// Task 14 polish: a logout escape hatch is included so a user who can't
+// remember their current/temp password isn't trapped here by the
+// AppLayout's must_change redirect. Clicking "ออกจากระบบ" clears the
+// token and kicks them back to /login.
 
 export default function ChangePasswordPage() {
-  const { user, updateToken } = useAuth()
+  const { user, updateToken, logout } = useAuth()
   const navigate = useNavigate()
 
   const [currentPassword, setCurrentPassword] = useState('')
@@ -139,6 +144,20 @@ export default function ChangePasswordPage() {
           >
             {submitting ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
           </button>
+
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                logout()
+                navigate('/login', { replace: true })
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              ออกจากระบบ
+            </button>
+          </div>
         </form>
       </div>
     </main>

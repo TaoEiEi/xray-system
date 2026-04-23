@@ -45,6 +45,10 @@ app.include_router(admin.router)
 
 @app.get("/api/health", response_model=HealthResponse, tags=["health"])
 def health() -> HealthResponse:
+    if settings.app_mode == "dev":
+        # Fixtures are always "reachable"; surface the mode so anyone
+        # looking at /api/health knows the data is synthetic.
+        return HealthResponse(status="ok", mor="reachable", pcc="reachable")
     mor_ok = ping_mor()
     pcc_ok = ping_pcc()
     overall = "ok" if mor_ok and pcc_ok else "degraded"
