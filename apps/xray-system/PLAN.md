@@ -49,7 +49,7 @@
 
 **Tasks:**
 - [x] Task 9: VPN systemd service + ODBC stack install + DB connectivity smoke test (MVP) — Promoted openfortivpn to systemd service (enabled, survives reboot); installed ODBC Driver 18 + uv/pyodbc at `apps/xray-system/backend/`; smoke test passes `SELECT @@VERSION` against both DBs (SQL 2019 on MOR, SQL 2008 SP4 on PCC via process-local `openssl_legacy.cnf` workaround for TLS 1.0 pre-login); 1-page `docs/ops/vpn-recovery.md` committed. Driver bumped from 17 → 18 because MS dropped 17 from the Ubuntu 24.04 repo.
-- [ ] Task 10: Backend scaffolding — FastAPI skeleton at `apps/xray-system/backend/`, config/env loading (pydantic-settings), both MOR + PCC DB engines, first `/health` + `/api/auth/login` endpoints.
+- [ ] Task 10: FastAPI scaffolding + MOR/PCC query service + case endpoints (MVP) — `app/` package with FastAPI + pydantic-settings + pandas; read-only `/api/cases/*` endpoints returning JSON matching Phase 1 `CASES` schema; mock bearer-token auth; CORS for Vite dev origin. Payment endpoints + real auth deferred.
 - [ ] Task 11: First vertical slice — One screen (likely Doctor To-Do) backed by real MOR + PCC data end-to-end; frontend swaps mock → real API for that one route.
 
 **Notes:** ODBC Driver for SQL Server required. Spec queries validated against live DBs on 2026-04-22 (see `docs/research/phase2/spec-validation-2026-04-22.md`). Read paths first; writes only after read is stable. Auth design: mock-compatible for the 10-day window, proper JWT deferred until after first vertical slice is proven. Shared-credential posture (CUSDC/1234 VPN, sa/sysadmin on dentdms) accepted for Phase 2 — clinic IT escalation deferred.

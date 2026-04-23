@@ -11,6 +11,7 @@ This board is the absolute **Single Source of Truth** for current development.
 ### Backlog (Shaped)
 
 ### In Progress
+- [ ] Task 10: FastAPI scaffolding + MOR/PCC query service + case endpoints (MVP) [PAIR][IMP] | [xray-system] | shaped 2026-04-23 | Second Phase 2 task — `app/` package at `apps/xray-system/backend/` with FastAPI + pydantic-settings + pandas (for spec's positional merge); read-only case endpoints (`/api/cases/todo|verified|unmatched|all|unmatched/all`) returning JSON matching the Phase 1 `CASES` mock schema; mock bearer-token auth (any token accepted, resolves to doctor_code from 3-user table); CORS for Vite dev origin. Payment endpoints, JWT auth, writes, automated tests all consciously deferred to later Phase 2 tasks or Phase 3.
 
 ### Done
 - [x] Task 9: VPN systemd service, ODBC stack install, DB connectivity smoke test (MVP) [PAIR][IMP] | [xray-system] | 2026-04-23 | First Phase 2 task — openfortivpn as systemd service (enabled, survives reboot); ODBC Driver 18 + unixodbc + uv-managed pyodbc at `apps/xray-system/backend/`; smoke test passes against both DBs end-to-end (`SELECT @@VERSION` + identity check, PCC via process-local `openssl_legacy.cnf` to allow TLS 1.0 pre-login for SQL 2008 SP4); `docs/ops/vpn-recovery.md` runbook; `.env.example` with commented TLS/encryption notes. Driver bumped from 17→18 mid-task because MS dropped msodbcsql17 from the noble repo. Rate-limit policy, healthcheck timer, IaC, gitleaks, and production-gaps ledger consciously deferred to Phase 3 per MVP scope.
