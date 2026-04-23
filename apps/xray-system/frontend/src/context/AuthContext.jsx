@@ -32,7 +32,17 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, login, logout }}>{children}</AuthContext.Provider>
+  // Phase 2 MVP: any bearer token is accepted by the API. A static
+  // "demo" token piggybacks on the existing mock login so API calls
+  // authenticate. Phase 3 replaces this with a real JWT from
+  // /api/auth/login.
+  const token = user ? 'demo' : null
+
+  return (
+    <AuthContext.Provider value={{ user, token, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

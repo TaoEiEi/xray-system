@@ -39,11 +39,14 @@ class Settings(BaseSettings):
 
     mssql_trust_server_cert: str = "yes"
 
-    # CORS — the Vite dev server origins we serve
+    # CORS — the Vite dev server origins we serve. Add any LAN/mDNS
+    # hostname the browser may use to reach the Vite dev server here.
     cors_origins: list[str] = [
         "http://100.126.234.79:5173",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://server:5173",
+        "http://server.local:5173",
     ]
 
     # Cases query window (days back from today)

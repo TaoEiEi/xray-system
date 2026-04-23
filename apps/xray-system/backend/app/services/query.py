@@ -198,34 +198,82 @@ def _prefer(row: pd.Series, col: str) -> object:
     return row.get(f"{col}_mor", row.get(col))
 
 
+def _na_safe(v: object) -> bool:
+    """True if v is pandas-null (NaN, NaT) or None. Avoids TypeError on
+    non-scalar inputs like strings that would otherwise raise from pd.isna.
+    """
+    if v is None:
+        return True
+    try:
+        return bool(pd.isna(v))
+    except (TypeError, ValueError):
+        return False
+
+
+def _s(v: object) -> str | None:
+    """Coerce to str or None. Handles pandas NaN/NaT and strips whitespace."""
+    if _na_safe(v):
+        return None
+    s = str(v).strip()
+    return s or None
+
+
+def _f(v: object) -> float | None:
+    """Coerce to float or None."""
+    if _na_safe(v):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _i(v: object) -> int | None:
+    """Coerce to int or None."""
+    if _na_safe(v):
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _date_or_none(v: object) -> object:
+    """Return the value as-is if present, else None (handles NaT)."""
+    if _na_safe(v):
+        return None
+    return v
+
+
 def matched_to_cases(df: pd.DataFrame) -> list[dict]:
     """Flatten merged matched rows to frontend-shaped case dicts.
 
     Merge column suffixes (_mor/_pcc) collapse here — PCC side owns SLA,
     verify_date, aging_days, must_verify_by_date; MOR side owns pricing
     and patient fields. Doctor code comes from MOR (authoritative for
-    billing).
+    billing). All scalar fields are coerced to frontend-safe types —
+    int HN from PCC gets stringified, NaN/NaT become None.
     """
     out: list[dict] = []
     for _, r in df.iterrows():
         out.append(
             {
-                "hn": r.get("hn_mor", r.get("hn")),
-                "patient_name": r.get("patient_name"),
-                "doctor_xray_code": r.get("doctor_xray_code_mor", r.get("doctor_xray_code")),
-                "doctor_name": r.get("doctor_name"),
-                "registed_date": _prefer(r, "registed_date"),
-                "registed_time": _prefer(r, "registed_time"),
-                "pricing_code": r.get("pricing_code_mor", r.get("pricing_code")),
-                "pricing_name": r.get("pricing_name"),
-                "price": r.get("price"),
-                "doctor_fee_20": r.get("doctor_fee_20"),
-                "verify_date": r.get("verify_date"),
-                "sla_status": r.get("sla_status"),
-                "aging_days": r.get("aging_days"),
-                "must_verify_by_date": r.get("must_verify_by_date"),
-                "unmatched_source": r.get("unmatched_source"),
-                "match_key": r.get("match_key"),
+                "hn": _s(r.get("hn_mor", r.get("hn"))),
+                "patient_name": _s(r.get("patient_name")),
+                "doctor_xray_code": _s(r.get("doctor_xray_code_mor", r.get("doctor_xray_code"))),
+                "doctor_name": _s(r.get("doctor_name")),
+                "registed_date": _date_or_none(_prefer(r, "registed_date")),
+                "registed_time": _date_or_none(_prefer(r, "registed_time")),
+                "pricing_code": _s(r.get("pricing_code_mor", r.get("pricing_code"))),
+                "pricing_name": _s(r.get("pricing_name")),
+                "price": _f(r.get("price")),
+                "doctor_fee_20": _f(r.get("doctor_fee_20")),
+                "verify_date": _date_or_none(r.get("verify_date")),
+                "sla_status": _s(r.get("sla_status")),
+                "aging_days": _i(r.get("aging_days")),
+                "must_verify_by_date": _date_or_none(r.get("must_verify_by_date")),
+                "unmatched_source": _s(r.get("unmatched_source")),
+                "match_key": _s(r.get("match_key")),
             }
         )
     return out
@@ -237,49 +285,53 @@ def mor_only_to_cases(df: pd.DataFrame) -> list[dict]:
     for _, r in df.iterrows():
         out.append(
             {
-                "hn": r.get("hn_mor", r.get("hn")),
-                "patient_name": r.get("patient_name"),
-                "doctor_xray_code": r.get("doctor_xray_code_mor", r.get("doctor_xray_code")),
-                "doctor_name": r.get("doctor_name"),
-                "registed_date": r.get("registed_date_mor", r.get("registed_date")),
-                "registed_time": r.get("registed_time_mor", r.get("registed_time")),
-                "pricing_code": r.get("pricing_code_mor", r.get("pricing_code")),
-                "pricing_name": r.get("pricing_name"),
-                "price": r.get("price"),
-                "doctor_fee_20": r.get("doctor_fee_20"),
+                "hn": _s(r.get("hn_mor", r.get("hn"))),
+                "patient_name": _s(r.get("patient_name")),
+                "doctor_xray_code": _s(r.get("doctor_xray_code_mor", r.get("doctor_xray_code"))),
+                "doctor_name": _s(r.get("doctor_name")),
+                "registed_date": _date_or_none(r.get("registed_date_mor", r.get("registed_date"))),
+                "registed_time": _date_or_none(r.get("registed_time_mor", r.get("registed_time"))),
+                "pricing_code": _s(r.get("pricing_code_mor", r.get("pricing_code"))),
+                "pricing_name": _s(r.get("pricing_name")),
+                "price": _f(r.get("price")),
+                "doctor_fee_20": _f(r.get("doctor_fee_20")),
                 "verify_date": None,
                 "sla_status": None,
                 "aging_days": None,
                 "must_verify_by_date": None,
                 "unmatched_source": "MOR only",
-                "match_key": r.get("match_key"),
+                "match_key": _s(r.get("match_key")),
             }
         )
     return out
 
 
 def pcc_only_to_cases(df: pd.DataFrame) -> list[dict]:
-    """Flatten PCC-only rows — patient/pricing from PCC; MOR-only fields null."""
+    """Flatten PCC-only rows — patient/pricing from PCC; MOR-only fields null.
+
+    PCC's `hn` is an int in the source schema, so it's explicitly
+    stringified here to match the Pydantic Case model's Optional[str].
+    """
     out: list[dict] = []
     for _, r in df.iterrows():
         out.append(
             {
-                "hn": r.get("hn"),
+                "hn": _s(r.get("hn")),
                 "patient_name": None,
-                "doctor_xray_code": r.get("doctor_xray_code"),
+                "doctor_xray_code": _s(r.get("doctor_xray_code")),
                 "doctor_name": None,
-                "registed_date": r.get("registed_date"),
-                "registed_time": r.get("registed_time"),
-                "pricing_code": r.get("pricing_code"),
+                "registed_date": _date_or_none(r.get("registed_date")),
+                "registed_time": _date_or_none(r.get("registed_time")),
+                "pricing_code": _s(r.get("pricing_code")),
                 "pricing_name": None,
                 "price": None,
                 "doctor_fee_20": None,
-                "verify_date": r.get("verify_date"),
-                "sla_status": r.get("sla_status"),
-                "aging_days": r.get("aging_days"),
-                "must_verify_by_date": r.get("must_verify_by_date"),
+                "verify_date": _date_or_none(r.get("verify_date")),
+                "sla_status": _s(r.get("sla_status")),
+                "aging_days": _i(r.get("aging_days")),
+                "must_verify_by_date": _date_or_none(r.get("must_verify_by_date")),
                 "unmatched_source": "PCC only",
-                "match_key": r.get("match_key"),
+                "match_key": _s(r.get("match_key")),
             }
         )
     return out

@@ -1,19 +1,10 @@
-import { CASES } from '../mocks/cases'
+import { useCases } from '../hooks/useCases'
 import CasesTable from '../components/CasesTable'
 import SummaryHeader from '../components/SummaryHeader'
 
-// Coordinator sees ALL doctors' cases — no doctor_code filter.
-// File-local selectors follow Task 4's rule: each screen task adds
-// its own selectors until real duplication shows up. The Doctor's
-// selectors filter by doctor_code; these do not. No duplication yet.
-
-function getCoordinatorCases(cases) {
-  return cases.filter((c) => !c.unmatched_source)
-}
-
-function getCoordinatorUnmatched(cases) {
-  return cases.filter((c) => c.unmatched_source !== null)
-}
+// Task 11: data source switched from the CASES mock to the real API.
+// Coordinator sees every doctor's cases across the clinic — no
+// doctor_code filter.
 
 // SLA urgency sort per Task 6 Q2 (b): Overdue first, then Warning,
 // then On Track, then Completed. Within the same bucket, oldest
@@ -26,21 +17,18 @@ function sortBySlaUrgency(cases) {
   return [...cases].sort((a, b) => {
     const diff = (SLA_ORDER[a.sla_status] ?? 99) - (SLA_ORDER[b.sla_status] ?? 99)
     if (diff !== 0) return diff
-    return a.registed_date.localeCompare(b.registed_date)
+    return (a.registed_date ?? '').localeCompare(b.registed_date ?? '')
   })
 }
 
-// Unmatched cases have no SLA urgency signal (verify_date is null for
-// MOR-only; the row itself is a data-quality artifact). Sort by source
-// group alphabetically ('MOR only' before 'PCC only') then by
-// registed_date DESC so the newest data-quality issue is first within
-// each group — coordinators can triage today's failures quickly.
+// Unmatched cases: group alphabetically by source, then newest first
+// within each group.
 function sortUnmatched(cases) {
   return [...cases].sort((a, b) => {
     if (a.unmatched_source !== b.unmatched_source) {
       return (a.unmatched_source ?? '').localeCompare(b.unmatched_source ?? '')
     }
-    return b.registed_date.localeCompare(a.registed_date)
+    return (b.registed_date ?? '').localeCompare(a.registed_date ?? '')
   })
 }
 
@@ -53,36 +41,49 @@ function countBySla(cases) {
       else if (c.sla_status === 'Completed') acc.completed += 1
       return acc
     },
-    { onTrack: 0, warning: 0, overdue: 0, completed: 0 }
+    { onTrack: 0, warning: 0, overdue: 0, completed: 0 },
   )
 }
 
 export function CoordinatorCases() {
-  const filtered = getCoordinatorCases(CASES)
-  const sorted = sortBySlaUrgency(filtered)
-  const counts = countBySla(filtered)
-  const subtitle = `รวม ${filtered.length} รายการ · ล่าช้า ${counts.overdue} · เตือน ${counts.warning} · ปกติ ${counts.onTrack} · เสร็จสิ้น ${counts.completed}`
+  const { data, loading, error, retry } = useCases('all')
+  const sorted = sortBySlaUrgency(data)
+  const counts = countBySla(data)
+  const subtitle = loading
+    ? 'กำลังโหลด...'
+    : `รวม ${data.length} รายการ · ล่าช้า ${counts.overdue} · เตือน ${counts.warning} · ปกติ ${counts.onTrack} · เสร็จสิ้น ${counts.completed}`
 
   return (
     <section>
       <SummaryHeader title="ทุกเคส" subtitle={subtitle} />
-      <CasesTable cases={sorted} emptyMessage="ไม่มีเคส" />
+      <CasesTable
+        cases={sorted}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        emptyMessage="ไม่มีเคส"
+      />
     </section>
   )
 }
 
 export function CoordinatorUnmatched() {
-  const filtered = getCoordinatorUnmatched(CASES)
-  const sorted = sortUnmatched(filtered)
-  const morOnly = filtered.filter((c) => c.unmatched_source === 'MOR only').length
-  const pccOnly = filtered.filter((c) => c.unmatched_source === 'PCC only').length
-  const subtitle = `รวม ${filtered.length} รายการที่ไม่ตรงกัน · MOR only: ${morOnly} · PCC only: ${pccOnly}`
+  const { data, loading, error, retry } = useCases('unmatched_all')
+  const sorted = sortUnmatched(data)
+  const morOnly = data.filter((c) => c.unmatched_source === 'MOR only').length
+  const pccOnly = data.filter((c) => c.unmatched_source === 'PCC only').length
+  const subtitle = loading
+    ? 'กำลังโหลด...'
+    : `รวม ${data.length} รายการที่ไม่ตรงกัน · MOR only: ${morOnly} · PCC only: ${pccOnly}`
 
   return (
     <section>
       <SummaryHeader title="รายการที่ไม่ตรงกัน" subtitle={subtitle} />
       <CasesTable
         cases={sorted}
+        loading={loading}
+        error={error}
+        onRetry={retry}
         showUnmatchedSourceColumn
         emptyMessage="ไม่มีรายการที่ไม่ตรงกัน"
       />
