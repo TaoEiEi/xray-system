@@ -5,16 +5,13 @@ import { useAuth } from '../context/AuthContext'
 import { apiGet, apiPost } from '../api/client'
 import { getRoleLanding } from '../utils/routes'
 import PasswordInput from '../components/PasswordInput'
-import Combobox from '../components/Combobox'
 
 // Task 12 — real-auth login page.
 //
-// Two modes via a tab toggle:
-//   - แพทย์ (Doctor): dropdown populated from /api/doctors + password
-//   - ผู้ดูแลระบบ (Admin): typed username + password
+// Three modes via a tab toggle: แพทย์ / ผู้จัดการ / ผู้ดูแลระบบ.
+// All modes use typed username + password (same user_credentials table).
+// Login response carries display_name so the sidebar shows the real name.
 //
-// On successful login we store the JWT via AuthContext and navigate to
-// the role's landing route — or /change-password if must_change is set.
 // "ลืมรหัสผ่าน?" opens a modal populated from /api/config/public so the
 // admin contact info is editable via backend .env without a code change.
 
@@ -23,11 +20,8 @@ export default function LoginPage() {
   const navigate = useNavigate()
 
   const [mode, setMode] = useState('doctor')
-  const [doctors, setDoctors] = useState([])
-  const [doctorsLoading, setDoctorsLoading] = useState(false)
-  const [doctorCode, setDoctorCode] = useState('')
-  // Manager + admin both use typed identifier; tracked per-mode so
-  // switching tabs doesn't stomp the other.
+  // Each tab tracks its own username so switching tabs doesn't stomp the other.
+  const [doctorUsername, setDoctorUsername] = useState('')
   const [managerUsername, setManagerUsername] = useState('')
   const [adminUsername, setAdminUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -44,24 +38,6 @@ export default function LoginPage() {
     )
   }, [])
 
-  useEffect(() => {
-    // Fetch doctor list only when doctor mode is active and we don't
-    // have it yet. Errors are non-fatal — user can still try admin mode.
-    if (mode !== 'doctor' || doctors.length > 0 || doctorsLoading) return
-    setDoctorsLoading(true)
-    apiGet('/api/doctors', null).then(
-      (list) => {
-        setDoctors(list)
-        if (list.length > 0) setDoctorCode(list[0].doctor_code)
-        setDoctorsLoading(false)
-      },
-      (err) => {
-        setError(`โหลดรายชื่อแพทย์ล้มเหลว: ${err.message}`)
-        setDoctorsLoading(false)
-      },
-    )
-  }, [mode, doctors.length, doctorsLoading])
-
   if (user) {
     return (
       <Navigate
@@ -76,11 +52,11 @@ export default function LoginPage() {
     setError('')
 
     let identifier = ''
-    if (mode === 'doctor') identifier = doctorCode
+    if (mode === 'doctor') identifier = doctorUsername.trim()
     else if (mode === 'manager') identifier = managerUsername.trim()
     else if (mode === 'admin') identifier = adminUsername.trim()
     if (!identifier) {
-      setError(mode === 'doctor' ? 'กรุณาเลือกแพทย์' : 'กรุณากรอกชื่อผู้ใช้')
+      setError('กรุณากรอกชื่อผู้ใช้')
       return
     }
     if (!password) {
@@ -96,20 +72,12 @@ export default function LoginPage() {
         null,
       )
 
-      // Derive the display name client-side:
-      // - Doctor: from the dropdown entry we already fetched
-      // - Admin: fall back to the username (we don't have a real name)
-      let name = resp.identifier
-      if (mode === 'doctor') {
-        const match = doctors.find((d) => d.doctor_code === resp.identifier)
-        if (match) name = match.doctor_name
-      }
-
       login({
         token: resp.token,
         role: resp.role,
         identifier: resp.identifier,
-        name,
+        name: resp.name,
+        doctor_xray_code: resp.doctor_xray_code ?? null,
         must_change: resp.must_change,
       })
 
@@ -192,30 +160,20 @@ export default function LoginPage() {
           {mode === 'doctor' ? (
             <div>
               <label
-                htmlFor="doctor-select"
+                htmlFor="doctor-username"
                 className="block text-sm font-medium text-foreground"
               >
-                เลือกแพทย์
+                ชื่อผู้ใช้
               </label>
-              <div className="mt-1">
-                <Combobox
-                  id="doctor-select"
-                  options={doctors.map((d) => ({
-                    value: d.doctor_code,
-                    label: d.doctor_name,
-                  }))}
-                  value={doctorCode}
-                  onChange={setDoctorCode}
-                  disabled={doctorsLoading || doctors.length === 0}
-                  placeholder={
-                    doctorsLoading
-                      ? 'กำลังโหลด...'
-                      : doctors.length === 0
-                        ? 'ยังไม่มีแพทย์ที่เปิดใช้งาน'
-                        : 'เลือกแพทย์'
-                  }
-                />
-              </div>
+              <input
+                id="doctor-username"
+                type="text"
+                required
+                autoFocus
+                value={doctorUsername}
+                onChange={(e) => setDoctorUsername(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
             </div>
           ) : mode === 'manager' ? (
             <div>

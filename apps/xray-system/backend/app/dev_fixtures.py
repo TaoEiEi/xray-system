@@ -139,6 +139,7 @@ def _matched_case(
         "must_verify_by_date": registed_date + timedelta(days=7),
         "unmatched_source": None,
         "match_key": _match_key(registed_date, doctor.code, hn, pricing_code),
+        "request_id": f"XR{60000 + idx:06d}",
         "requested_status": "V" if verify_date is not None else "S",
     }
 
@@ -227,6 +228,7 @@ def _build_fixtures(today: date) -> dict:
                 "aging_days": aging,
                 "must_verify_by_date": registed_date + timedelta(days=7),
                 "match_key": _match_key(registed_date, doctor.code, hn, pricing_code),
+                "request_id": f"XR{70000 + j:06d}",
                 "row_num": 1,
             }
         )

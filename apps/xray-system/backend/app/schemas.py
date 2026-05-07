@@ -39,6 +39,7 @@ class Case(BaseModel):
     must_verify_by_date: Optional[date] = None
     unmatched_source: Optional[UnmatchedSource] = None
     match_key: Optional[str] = None
+    request_id: Optional[str] = None
     # Task 16 polish: payment status from App DB payment_history.
     # Lookup is per-request — not expensive at clinic scale.
     is_paid: bool = False
@@ -46,6 +47,10 @@ class Case(BaseModel):
     # that paid it (YYYY-MM). Used by the doctor self-audit filter so
     # doctors can check "did I get ฿X in March's batch?"
     paid_billing_month: Optional[str] = None
+    is_manual_resolve: bool = False
+    manual_resolved_by: Optional[str] = None
+    manual_resolved_at: Optional[str] = None
+    manual_resolve_note: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

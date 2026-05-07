@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS user_credentials (
     role              TEXT    NOT NULL CHECK (role IN ('doctor', 'manager', 'admin')),
     password_hash     TEXT    NOT NULL,
     must_change       INTEGER NOT NULL DEFAULT 1 CHECK (must_change IN (0, 1)),
+    display_name      TEXT,
+    doctor_xray_code  TEXT,
+    is_active         INTEGER NOT NULL DEFAULT 1,
     created_at        TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_login_at     TEXT
 );
@@ -49,7 +52,10 @@ CREATE TABLE IF NOT EXISTS payment_batches (
     executed_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     executed_by       TEXT    NOT NULL,
     notes             TEXT,
-    status            TEXT    NOT NULL DEFAULT 'SUCCESS'
+    status            TEXT    NOT NULL DEFAULT 'SUCCESS',
+    voided_at         TEXT,
+    voided_by         TEXT,
+    void_reason       TEXT
 );
 
 CREATE TABLE IF NOT EXISTS payment_history (
@@ -62,6 +68,18 @@ CREATE TABLE IF NOT EXISTS payment_history (
 
 CREATE INDEX IF NOT EXISTS idx_payment_history_batch ON payment_history(batch_id);
 CREATE INDEX IF NOT EXISTS idx_payment_batches_billing_month ON payment_batches(billing_month);
+
+-- Manual resolve: MOR-only unmatched cases confirmed by doctor/manager.
+-- doctor_xray_code stored for scope-checking on un-resolve without
+-- re-querying MOR. match_key is the same composite key used everywhere.
+CREATE TABLE IF NOT EXISTS resolved_cases (
+    match_key         TEXT    PRIMARY KEY,
+    resolved_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_by       TEXT    NOT NULL,
+    doctor_xray_code  TEXT,
+    request_id        TEXT,
+    note              TEXT
+);
 """
 
 
@@ -100,11 +118,71 @@ def _migrate_user_credentials_for_manager(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migrate_user_credentials_add_display_name(conn: sqlite3.Connection) -> None:
+    """Add display_name + doctor_xray_code columns to user_credentials. Idempotent."""
+    row = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='user_credentials'"
+    ).fetchone()
+    if row is None:
+        return
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(user_credentials)").fetchall()}
+    stmts = []
+    if "display_name" not in cols:
+        stmts.append("ALTER TABLE user_credentials ADD COLUMN display_name TEXT;")
+    if "doctor_xray_code" not in cols:
+        stmts.append("ALTER TABLE user_credentials ADD COLUMN doctor_xray_code TEXT;")
+    if "is_active" not in cols:
+        stmts.append(
+            "ALTER TABLE user_credentials ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;"
+        )
+    if stmts:
+        conn.executescript("\n".join(stmts))
+
+
+def _migrate_resolved_cases_add_request_id(conn: sqlite3.Connection) -> None:
+    """Add request_id column to resolved_cases. Idempotent; no-op on fresh installs."""
+    row = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='resolved_cases'"
+    ).fetchone()
+    if row is None:
+        return  # table not yet created; SCHEMA_SQL will include the column
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(resolved_cases)").fetchall()}
+    if "request_id" not in cols:
+        conn.execute("ALTER TABLE resolved_cases ADD COLUMN request_id TEXT;")
+
+
+def _migrate_payment_batches_add_void_columns(conn: sqlite3.Connection) -> None:
+    """Task 17 migration: add voided_at / voided_by / void_reason columns
+    to payment_batches for the batch-void feature. SQLite's ALTER TABLE
+    can add nullable columns in-place. Idempotent: skips when columns
+    exist or table doesn't exist yet (fresh install picks them up from
+    SCHEMA_SQL).
+    """
+    row = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='payment_batches'"
+    ).fetchone()
+    if row is None:
+        return
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(payment_batches)").fetchall()}
+    if "voided_at" in cols:
+        return
+    conn.executescript(
+        """
+        ALTER TABLE payment_batches ADD COLUMN voided_at TEXT;
+        ALTER TABLE payment_batches ADD COLUMN voided_by TEXT;
+        ALTER TABLE payment_batches ADD COLUMN void_reason TEXT;
+        """
+    )
+
+
 def init_app_db() -> None:
     """Create the data directory, run migrations, apply schema. Idempotent."""
     APP_DB_DIR.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(APP_DB_PATH) as conn:
         _migrate_user_credentials_for_manager(conn)
+        _migrate_user_credentials_add_display_name(conn)
+        _migrate_payment_batches_add_void_columns(conn)
+        _migrate_resolved_cases_add_request_id(conn)
         conn.executescript(SCHEMA_SQL)
         conn.commit()
 

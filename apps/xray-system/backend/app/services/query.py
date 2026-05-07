@@ -74,6 +74,7 @@ WITH RawData AS (
         END                                                          AS verify_date,
         do.c_doctor                                                  AS doctor_xray_code,
         xin.c_charge                                                 AS pricing_code,
+        xre.xrequested_no                                            AS request_id,
         pa.hn,
         RTRIM(LTRIM(CAST(
             CASE
@@ -301,6 +302,7 @@ def matched_to_cases(
                 "must_verify_by_date": _date_or_none(r.get("must_verify_by_date")),
                 "unmatched_source": _s(r.get("unmatched_source")),
                 "match_key": match_key,
+                "request_id": _s(r.get("request_id")),
                 "is_paid": is_paid,
                 "paid_billing_month": paid_map.get(match_key) or None if is_paid else None,
             }
@@ -330,6 +332,7 @@ def mor_only_to_cases(df: pd.DataFrame) -> list[dict]:
                 "must_verify_by_date": None,
                 "unmatched_source": "MOR only",
                 "match_key": _s(r.get("match_key")),
+                "request_id": None,
             }
         )
     return out
@@ -361,6 +364,7 @@ def pcc_only_to_cases(df: pd.DataFrame) -> list[dict]:
                 "must_verify_by_date": _date_or_none(r.get("must_verify_by_date")),
                 "unmatched_source": "PCC only",
                 "match_key": _s(r.get("match_key")),
+                "request_id": _s(r.get("request_id")),
             }
         )
     return out

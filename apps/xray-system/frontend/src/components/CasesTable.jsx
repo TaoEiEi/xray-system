@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, ChevronsUpDown, ChevronUp, ChevronDown } from 'lucide-react'
+import { Search, ChevronsUpDown, ChevronUp, ChevronDown, Copy, Check } from 'lucide-react'
 import SLABadge from './SLABadge'
 import PaginationBar from './PaginationBar'
 import { usePagination } from '../hooks/usePagination'
@@ -28,6 +28,34 @@ import { SLA_ORDER } from '../utils/sortCases'
 
 const thaiNumber = new Intl.NumberFormat('th-TH')
 
+function RequestIdCell({ id }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(id)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // clipboard unavailable — value is still visible for manual copy
+    }
+  }
+  return (
+    <div className="flex items-center gap-1.5">
+      <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">{id}</code>
+      <button
+        type="button"
+        onClick={copy}
+        title="คัดลอก Request ID"
+        className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
+      >
+        {copied
+          ? <Check className="h-3 w-3 text-success" />
+          : <Copy className="h-3 w-3" />}
+      </button>
+    </div>
+  )
+}
+
 function matchesSearch(c, q) {
   const needle = q.trim().toLowerCase()
   if (!needle) return true
@@ -38,6 +66,7 @@ function matchesSearch(c, q) {
     c.doctor_xray_code,
     c.pricing_name,
     c.pricing_code,
+    c.request_id,
     c.match_key,
   ]
     .filter((v) => v != null)
@@ -57,11 +86,18 @@ export default function CasesTable({
   onRetry = null,
   searchable = false,
   pageSize = 50,
-  // Initial sort state. Pass e.g. { col: 'sla', dir: 'asc' } when the
-  // view should open with the urgency sort active (SLA bucket, then
-  // oldest first within bucket). Null = no sort applied, uses caller's
-  // input order.
   defaultSort = null,
+  // Optional per-row action renderer. When provided, an extra right-most
+  // column is added. Function receives the case object and returns ReactNode.
+  // Return null to render an empty cell for that row.
+  rowActions = null,
+  // Task 17: optional selection mode. When provided, render a checkbox
+  // column + select-all toggle in the header. `selection` shape:
+  //   { selected: Set<match_key>, onToggle: (match_key)=>void,
+  //     onToggleAll: (visibleMatchKeys: string[])=>void }
+  // The onToggleAll receives the CURRENT visible (filtered) match_keys
+  // so select-all scopes to the search-narrowed view.
+  selection = null,
 }) {
   const [query, setQuery] = useState('')
   const [sortCol, setSortCol] = useState(defaultSort?.col ?? null)
@@ -146,10 +182,25 @@ export default function CasesTable({
 
   const hasCases = paginated.length > 0
   const columnCount =
-    7 +
+    8 +
     (showDoctorColumn ? 1 : 0) +
     (showUnmatchedSourceColumn ? 1 : 0) +
-    (showPaidColumn ? 1 : 0)
+    (showPaidColumn ? 1 : 0) +
+    (selection ? 1 : 0) +
+    (rowActions ? 1 : 0)
+
+  // rowActions column adds 1 to span
+  const allVisibleKeys = sorted.map((c) => c.match_key).filter(Boolean)
+  const visibleSelectedCount = selection
+    ? allVisibleKeys.filter((k) => selection.selected.has(k)).length
+    : 0
+  const headerState = selection
+    ? visibleSelectedCount === 0
+      ? 'none'
+      : visibleSelectedCount === allVisibleKeys.length
+        ? 'all'
+        : 'some'
+    : null
 
   const sortIcon = (col) => {
     if (sortCol !== col)
@@ -194,6 +245,21 @@ export default function CasesTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {selection && (
+                <th className="w-10 px-4 py-3 text-left">
+                  <input
+                    type="checkbox"
+                    aria-label="เลือก / ยกเลิกทั้งหมด"
+                    checked={headerState === 'all'}
+                    ref={(el) => {
+                      if (el) el.indeterminate = headerState === 'some'
+                    }}
+                    onChange={() => selection.onToggleAll(allVisibleKeys)}
+                    className="h-4 w-4 cursor-pointer rounded border-border accent-primary"
+                  />
+                </th>
+              )}
+              <th className="px-4 py-3 text-left">Request ID</th>
               <th className="px-4 py-3 text-left">ผู้ป่วย</th>
               <th className="px-4 py-3 text-left">X-Ray</th>
               <th className="px-4 py-3 text-left">บริการ</th>
@@ -234,6 +300,7 @@ export default function CasesTable({
                 </button>
               </th>
               {showPaidColumn && <th className="px-4 py-3 text-left">สถานะจ่าย</th>}
+              {rowActions && <th className="px-4 py-3 text-right">จัดการ</th>}
             </tr>
           </thead>
           <tbody>
@@ -243,6 +310,22 @@ export default function CasesTable({
                   key={c.match_key}
                   className="border-t border-border transition-colors duration-200 hover:bg-muted/50"
                 >
+                  {selection && (
+                    <td className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="เลือกรายการนี้"
+                        checked={selection.selected.has(c.match_key)}
+                        onChange={() => selection.onToggle(c.match_key)}
+                        className="h-4 w-4 cursor-pointer rounded border-border accent-primary"
+                      />
+                    </td>
+                  )}
+                  <td className="px-4 py-3">
+                    {c.request_id
+                      ? <RequestIdCell id={c.request_id} />
+                      : <span className="text-xs text-muted-foreground">—</span>}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="font-semibold text-foreground">{c.patient_name || '—'}</div>
                     <div className="text-xs text-muted-foreground">{c.hn || ''}</div>
@@ -284,6 +367,16 @@ export default function CasesTable({
                         {c.aging_days} วัน
                       </div>
                     )}
+                    {c.is_manual_resolve && (
+                      <div className="mt-1">
+                        <span
+                          title={`ยืนยันโดย: ${c.manual_resolved_by}${c.manual_resolve_note ? ` · ${c.manual_resolve_note}` : ''}`}
+                          className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                        >
+                          ยืนยันด้วยตนเอง
+                        </span>
+                      </div>
+                    )}
                   </td>
                   {showPaidColumn && (
                     <td className="px-4 py-3">
@@ -300,6 +393,11 @@ export default function CasesTable({
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
+                    </td>
+                  )}
+                  {rowActions && (
+                    <td className="px-4 py-3 text-right">
+                      {rowActions(c)}
                     </td>
                   )}
                 </tr>

@@ -24,7 +24,6 @@ from app.services.query import (
     get_merged_cases,
     matched_to_cases,
     mor_only_to_cases,
-    pcc_only_to_cases,
 )
 
 
@@ -48,21 +47,60 @@ def _paid_info() -> dict[str, str]:
         return {row["match_key"]: row["billing_month"] for row in cur.fetchall()}
 
 
+def _resolve_info() -> dict[str, dict]:
+    """Map match_key → {resolved_at, resolved_by, doctor_xray_code, note}."""
+    with app_db_connection() as conn:
+        cur = conn.execute(
+            "SELECT match_key, resolved_at, resolved_by, doctor_xray_code, note "
+            "FROM resolved_cases"
+        )
+        return {row["match_key"]: dict(row) for row in cur.fetchall()}
+
+
 def _matched_all() -> list[dict]:
     r = get_merged_cases()
-    return matched_to_cases(r["matched"], _paid_info())
+    paid = _paid_info()
+    cases = matched_to_cases(r["matched"], paid)
+
+    resolve_info = _resolve_info()
+    if resolve_info:
+        mor_df = r["unmatched_mor_only"]
+        if not mor_df.empty:
+            resolved_df = mor_df[mor_df["match_key"].isin(resolve_info.keys())]
+            if not resolved_df.empty:
+                extra = mor_only_to_cases(resolved_df)
+                for c in extra:
+                    mk = c.get("match_key")
+                    if mk and mk in resolve_info:
+                        ri = resolve_info[mk]
+                        c["verify_date"] = ri["resolved_at"][:10]
+                        c["sla_status"] = "Completed"
+                        c["aging_days"] = None
+                        c["must_verify_by_date"] = None
+                        c["is_manual_resolve"] = True
+                        c["manual_resolved_by"] = ri["resolved_by"]
+                        c["manual_resolved_at"] = ri["resolved_at"]
+                        c["manual_resolve_note"] = ri.get("note")
+                        is_paid = mk in paid
+                        c["is_paid"] = is_paid
+                        c["paid_billing_month"] = paid.get(mk) if is_paid else None
+                cases = cases + extra
+
+    return cases
 
 
 def _unmatched_all() -> list[dict]:
     r = get_merged_cases()
-    return mor_only_to_cases(r["unmatched_mor_only"]) + pcc_only_to_cases(
-        r["unmatched_pcc_only"]
-    )
+    mor_df = r["unmatched_mor_only"]
+    resolve_info = _resolve_info()
+    if resolve_info and not mor_df.empty:
+        mor_df = mor_df[~mor_df["match_key"].isin(resolve_info.keys())]
+    return mor_only_to_cases(mor_df)
 
 
 def _enforce_doctor_scope(user: CurrentUserDep, requested_code: str) -> None:
-    """Doctors may only query their own code. Admins may query any."""
-    if user.role == "doctor" and user.identifier != requested_code:
+    """Doctors may only query their own xray code. Managers/admins may query any."""
+    if user.role == "doctor" and user.doctor_xray_code != requested_code:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Doctors may only access their own cases",

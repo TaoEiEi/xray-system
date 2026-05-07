@@ -28,6 +28,8 @@ class LoginResponse(BaseModel):
     token: str
     role: str
     identifier: str
+    name: str
+    doctor_xray_code: str | None
     must_change: bool
 
 
@@ -52,6 +54,8 @@ def login(body: LoginRequest) -> LoginResponse:
         token=token,
         role=user["role"],
         identifier=user["identifier"],
+        name=user["display_name"] or user["identifier"],
+        doctor_xray_code=user["doctor_xray_code"] if user["role"] == "doctor" else None,
         must_change=bool(user["must_change"]),
     )
 

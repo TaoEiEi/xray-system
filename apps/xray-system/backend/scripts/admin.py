@@ -56,7 +56,13 @@ def _cmd_init_admin(args: argparse.Namespace) -> int:
 def _cmd_create_user(args: argparse.Namespace) -> int:
     init_app_db()
     try:
-        auth_service.create_user(args.identifier, args.password, role=args.role)
+        auth_service.create_user(
+            args.identifier,
+            args.password,
+            role=args.role,
+            display_name=args.display_name or None,
+            doctor_xray_code=args.doctor_xray_code or None,
+        )
     except ValueError as e:
         print(f"ERROR: {e}")
         return 1
@@ -88,15 +94,17 @@ def _cmd_list_users(_args: argparse.Namespace) -> int:
         print("(no users)")
         return 0
     print(
-        f"{'IDENTIFIER':30s}  {'ROLE':6s}  "
-        f"{'MUST_CHANGE':12s}  {'LAST_LOGIN':22s}  CREATED_AT"
+        f"{'IDENTIFIER':25s}  {'ROLE':7s}  {'XRAY_CODE':15s}  "
+        f"{'DISPLAY_NAME':20s}  {'MUST_CHANGE':11s}  LAST_LOGIN"
     )
     for u in users:
         mc = "yes" if u["must_change"] else "no"
-        last = u["last_login_at"] or "never"
+        last = (u["last_login_at"] or "never")[:16]
+        xray = u.get("doctor_xray_code") or "—"
+        name = (u.get("display_name") or "—")[:20]
         print(
-            f"{u['identifier']:30s}  {u['role']:6s}  "
-            f"{mc:12s}  {last:22s}  {u['created_at']}"
+            f"{u['identifier']:25s}  {u['role']:7s}  {xray:15s}  "
+            f"{name:20s}  {mc:11s}  {last}"
         )
     return 0
 
@@ -115,6 +123,12 @@ def main() -> int:
     p_create.add_argument("--password", required=True)
     p_create.add_argument(
         "--role", choices=["doctor", "manager", "admin"], default="doctor"
+    )
+    p_create.add_argument("--display-name", default="", help="Display name shown in sidebar")
+    p_create.add_argument(
+        "--doctor-xray-code",
+        default="",
+        help="MOR xray code (required for doctor role)",
     )
     p_create.set_defaults(func=_cmd_create_user)
 

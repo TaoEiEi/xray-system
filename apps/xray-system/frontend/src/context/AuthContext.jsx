@@ -48,8 +48,8 @@ function writeStored(next) {
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState(readStored)
 
-  const login = ({ token, role, identifier, name, must_change }) => {
-    const next = { token, role, identifier, name, must_change: !!must_change }
+  const login = ({ token, role, identifier, name, doctor_xray_code, must_change }) => {
+    const next = { token, role, identifier, name, doctor_xray_code: doctor_xray_code ?? null, must_change: !!must_change }
     writeStored(next)
     setAuth(next)
   }
@@ -75,7 +75,7 @@ export function AuthProvider({ children }) {
         identifier: auth.identifier,
         role: auth.role,
         name: auth.name || auth.identifier,
-        doctor_code: auth.role === 'doctor' ? auth.identifier : null,
+        doctor_code: auth.doctor_xray_code ?? null,
         mustChange: auth.must_change,
       }
     : null

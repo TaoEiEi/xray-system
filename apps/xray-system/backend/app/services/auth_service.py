@@ -94,17 +94,26 @@ def admin_exists() -> bool:
         return cur.fetchone() is not None
 
 
-def create_user(identifier: str, password: str, role: Role) -> None:
+def create_user(
+    identifier: str,
+    password: str,
+    role: Role,
+    display_name: str | None = None,
+    doctor_xray_code: str | None = None,
+) -> None:
     init_app_db()
     if user_exists(identifier):
         raise ValueError(f"User '{identifier}' already exists")
+    if role == "doctor" and not doctor_xray_code:
+        raise ValueError("doctor_xray_code is required for doctor accounts")
     _check_password_policy(password)
     hashed = hash_password(password)
     with app_db_connection() as conn:
         conn.execute(
-            "INSERT INTO user_credentials (identifier, role, password_hash, must_change) "
-            "VALUES (?, ?, ?, 1)",
-            (identifier, role, hashed),
+            "INSERT INTO user_credentials "
+            "(identifier, role, password_hash, must_change, display_name, doctor_xray_code) "
+            "VALUES (?, ?, ?, 1, ?, ?)",
+            (identifier, role, hashed, display_name or None, doctor_xray_code or None),
         )
 
 
@@ -140,9 +149,12 @@ def change_password(identifier: str, old_password: str, new_password: str) -> No
 def verify_login(identifier: str, password: str) -> sqlite3.Row | None:
     """Check password and update last_login_at on success. Returns the
     (freshly-queried) user row on success, None otherwise.
+    Inactive accounts are treated identically to wrong password — no info leak.
     """
     user = get_user(identifier)
     if user is None or not verify_password(password, user["password_hash"]):
+        return None
+    if not user["is_active"]:
         return None
     with app_db_connection() as conn:
         conn.execute(
@@ -153,10 +165,52 @@ def verify_login(identifier: str, password: str) -> sqlite3.Row | None:
     return get_user(identifier)
 
 
+def deactivate_user(identifier: str) -> None:
+    user = get_user(identifier)
+    if user is None:
+        raise ValueError(f"User '{identifier}' does not exist")
+    with app_db_connection() as conn:
+        conn.execute(
+            "UPDATE user_credentials SET is_active = 0 WHERE identifier = ?",
+            (identifier,),
+        )
+
+
+def reactivate_user(identifier: str) -> None:
+    user = get_user(identifier)
+    if user is None:
+        raise ValueError(f"User '{identifier}' does not exist")
+    with app_db_connection() as conn:
+        conn.execute(
+            "UPDATE user_credentials SET is_active = 1 WHERE identifier = ?",
+            (identifier,),
+        )
+
+
+def update_user(
+    identifier: str,
+    display_name: str | None,
+    doctor_xray_code: str | None,
+) -> None:
+    user = get_user(identifier)
+    if user is None:
+        raise ValueError(f"User '{identifier}' does not exist")
+    if user["role"] == "doctor" and not doctor_xray_code:
+        raise ValueError("doctor_xray_code is required for doctor accounts")
+    with app_db_connection() as conn:
+        conn.execute(
+            "UPDATE user_credentials "
+            "SET display_name = ?, doctor_xray_code = ? "
+            "WHERE identifier = ?",
+            (display_name or None, doctor_xray_code or None, identifier),
+        )
+
+
 def list_users() -> list[dict]:
     with app_db_connection() as conn:
         cur = conn.execute(
-            "SELECT identifier, role, must_change, created_at, last_login_at "
-            "FROM user_credentials ORDER BY role, identifier"
+            "SELECT identifier, role, must_change, display_name, doctor_xray_code, "
+            "is_active, created_at, last_login_at "
+            "FROM user_credentials ORDER BY is_active DESC, role, identifier"
         )
         return [dict(row) for row in cur.fetchall()]

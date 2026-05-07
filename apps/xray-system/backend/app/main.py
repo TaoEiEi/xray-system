@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db import ping_mor, ping_pcc
 from app.db_app import init_app_db
-from app.routers import admin, auth, cases, doctors, export, payment
+from app.routers import admin, auth, cases, doctors, export, payment, resolve
 from app.schemas import HealthResponse
 
 
@@ -32,13 +32,14 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth.router)
 app.include_router(doctors.router)
 app.include_router(cases.router)
+app.include_router(resolve.router)
 app.include_router(payment.router)
 app.include_router(export.router)
 app.include_router(admin.router)

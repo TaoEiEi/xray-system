@@ -59,3 +59,24 @@ export async function apiPost(path, body, overrideToken) {
   const text = await resp.text()
   return text ? JSON.parse(text) : null
 }
+
+export async function apiPatch(path, body) {
+  const resp = await fetch(BASE_URL + path, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body ?? {}),
+  })
+  if (!resp.ok) throw await readError(resp)
+  const text = await resp.text()
+  return text ? JSON.parse(text) : null
+}
+
+export async function apiDelete(path) {
+  const resp = await fetch(BASE_URL + path, {
+    method: 'DELETE',
+    headers: { ...authHeaders() },
+  })
+  if (!resp.ok) throw await readError(resp)
+  const text = await resp.text()
+  return text ? JSON.parse(text) : null
+}
