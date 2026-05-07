@@ -58,6 +58,11 @@ def preview(
 class ExecuteRequest(BaseModel):
     billing_month: str = Field(..., pattern=r"^\d{4}-\d{2}$")
     notes: Optional[str] = None
+    # Task 17: optional subset to pay. When omitted, backend pays
+    # everything in the current unpaid-verified pool (pre-Task-17
+    # behavior). When provided, every key must still be eligible —
+    # service raises if any have gone stale since the preview.
+    match_keys: Optional[list[str]] = None
 
 
 class BatchRecord(BaseModel):
@@ -70,17 +75,24 @@ class BatchRecord(BaseModel):
     executed_by: str
     notes: Optional[str] = None
     status: str
+    voided_at: Optional[str] = None
+    voided_by: Optional[str] = None
+    void_reason: Optional[str] = None
 
 
 @router.post("/execute", response_model=BatchRecord)
 def execute(body: ExecuteRequest, manager: CurrentManagerDep) -> BatchRecord:
     """Execute a payment batch. Manager-only (admin gets 403) — keeps
-    user-management authority separated from payroll execution."""
+    user-management authority separated from payroll execution.
+
+    Task 17: accepts optional match_keys to execute a partial batch.
+    """
     try:
         batch = payment_service.execute_batch(
             billing_month=body.billing_month,
             executed_by=manager.identifier,
             notes=body.notes,
+            only_match_keys=body.match_keys,
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -103,6 +115,40 @@ def history(_: CurrentManagerOrAdminDep) -> list[BatchRecord]:
     return [BatchRecord(**b) for b in payment_service.list_batches()]
 
 
+class VoidBatchRequest(BaseModel):
+    reason: str = Field(..., min_length=5)
+
+
+@router.post("/batches/{batch_id}/void", response_model=BatchRecord)
+def void_batch(
+    batch_id: int,
+    body: VoidBatchRequest,
+    manager: CurrentManagerDep,
+) -> BatchRecord:
+    """Soft-void a SUCCESS batch with a mandatory reason.
+
+    Match_keys from the voided batch return to the unpaid pool and can
+    be included in a future batch. The batch row stays in history with
+    status='VOIDED' + void metadata so the audit trail is preserved.
+    Manager-only (same authority as execute).
+    """
+    try:
+        batch = payment_service.void_batch(
+            batch_id=batch_id,
+            voided_by=manager.identifier,
+            reason=body.reason,
+        )
+    except ValueError as e:
+        msg = str(e)
+        code = (
+            status.HTTP_404_NOT_FOUND
+            if "does not exist" in msg
+            else status.HTTP_400_BAD_REQUEST
+        )
+        raise HTTPException(status_code=code, detail=msg)
+    return BatchRecord(**batch)
+
+
 @router.get("/months", response_model=list[str])
 def list_billing_months(user: CurrentUserDep) -> list[str]:
     """Distinct billing_months with at least one executed batch.
@@ -121,7 +167,7 @@ def list_billing_months(user: CurrentUserDep) -> list[str]:
                 WHERE ph.doctor_code = ?
                 ORDER BY pb.billing_month DESC
                 """,
-                (user.identifier,),
+                (user.doctor_xray_code,),
             )
         else:
             cur = conn.execute(

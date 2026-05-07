@@ -117,6 +117,7 @@ def execute_batch(
     billing_month: str,
     executed_by: str,
     notes: str | None = None,
+    only_match_keys: list[str] | None = None,
 ) -> dict:
     """Atomically write a batch + per-case rows.
 
@@ -124,11 +125,29 @@ def execute_batch(
     paid since the preview was shown. Raises ValueError with message if
     there's nothing to pay. Any SQLite error (including the UNIQUE
     constraint catching a race) rolls the transaction back cleanly.
+
+    When `only_match_keys` is provided, pay only those cases. Every key
+    must be present in the current unpaid-verified pool — otherwise
+    raise ValueError with the stale keys listed. Omitted / None means
+    "pay everything" (backward-compatible with the pre-Task-17 flow).
     """
     init_app_db()
     cases = get_unpaid_verified_cases()
     if not cases:
         raise ValueError("No unpaid verified cases to process")
+
+    if only_match_keys is not None:
+        requested = set(only_match_keys)
+        if not requested:
+            raise ValueError("Selected match_keys is empty")
+        available = {c["match_key"] for c in cases}
+        stale = requested - available
+        if stale:
+            raise ValueError(
+                "Some selected cases are no longer eligible (already paid, "
+                f"unverified, or outside cutoff): {sorted(stale)[:5]}"
+            )
+        cases = [c for c in cases if c["match_key"] in requested]
 
     total_records, total_amount, total_fee = preview_totals(cases)
 
@@ -171,7 +190,8 @@ def execute_batch(
         # Read back the timestamp the batch got assigned
         cur = conn.execute(
             "SELECT batch_id, billing_month, total_records, total_amount, "
-            "total_fee, executed_at, executed_by, notes, status "
+            "total_fee, executed_at, executed_by, notes, status, "
+            "voided_at, voided_by, void_reason "
             "FROM payment_batches WHERE batch_id = ?",
             (batch_id,),
         )
@@ -180,13 +200,65 @@ def execute_batch(
     return dict(row) if row else {}
 
 
+def void_batch(batch_id: int, voided_by: str, reason: str) -> dict:
+    """Soft-void a SUCCESS batch.
+
+    Transaction: DELETE from payment_history (freeing the match_keys so
+    they return to the unpaid pool and can be re-paid in a future
+    batch), then UPDATE payment_batches with status='VOIDED' + the void
+    metadata. The batch row is kept so the audit trail remains complete.
+
+    Raises ValueError if the batch doesn't exist or is not in SUCCESS
+    state (can't void a VOIDED batch).
+    """
+    init_app_db()
+    reason = (reason or "").strip()
+    if len(reason) < 5:
+        raise ValueError("Reason must be at least 5 characters")
+
+    with app_db_connection() as conn:
+        row = conn.execute(
+            "SELECT status FROM payment_batches WHERE batch_id = ?",
+            (batch_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Batch {batch_id} does not exist")
+        if row["status"] != "SUCCESS":
+            raise ValueError(
+                f"Batch {batch_id} is {row['status']}; only SUCCESS batches can be voided"
+            )
+
+        conn.execute(
+            "DELETE FROM payment_history WHERE batch_id = ?",
+            (batch_id,),
+        )
+        conn.execute(
+            "UPDATE payment_batches "
+            "SET status = 'VOIDED', voided_at = CURRENT_TIMESTAMP, "
+            "    voided_by = ?, void_reason = ? "
+            "WHERE batch_id = ?",
+            (voided_by, reason, batch_id),
+        )
+
+        result = conn.execute(
+            "SELECT batch_id, billing_month, total_records, total_amount, "
+            "total_fee, executed_at, executed_by, notes, status, "
+            "voided_at, voided_by, void_reason "
+            "FROM payment_batches WHERE batch_id = ?",
+            (batch_id,),
+        ).fetchone()
+
+    return dict(result) if result else {}
+
+
 def list_batches() -> list[dict]:
     """All batches, newest first. Used by /api/payment/history."""
     init_app_db()
     with app_db_connection() as conn:
         cur = conn.execute(
             "SELECT batch_id, billing_month, total_records, total_amount, "
-            "total_fee, executed_at, executed_by, notes, status "
+            "total_fee, executed_at, executed_by, notes, status, "
+            "voided_at, voided_by, void_reason "
             "FROM payment_batches "
             "ORDER BY executed_at DESC, batch_id DESC"
         )

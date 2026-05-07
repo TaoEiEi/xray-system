@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 import { apiPost } from '../api/client'
 import { formatBillingMonth } from '../utils/labels'
+import MonthCombobox from './MonthCombobox'
 
 // Payment confirmation modal with real atomic execution (Task 13).
 //
@@ -39,12 +40,14 @@ export default function PaymentModal({
   onSuccess,
   records,
   billingMonth,
+  billingMonths = [],
   totalAmount,
   totalFee,
 }) {
   const [phase, setPhase] = useState('confirm')
   const [batch, setBatch] = useState(null)
   const [errorMsg, setErrorMsg] = useState('')
+  const [localBillingMonth, setLocalBillingMonth] = useState(billingMonth)
 
   useEffect(() => {
     const handleKey = (e) => {
@@ -62,9 +65,10 @@ export default function PaymentModal({
     setPhase('executing')
     setErrorMsg('')
     try {
-      const result = await apiPost('/api/payment/execute', {
-        billing_month: billingMonth,
-      })
+      const body = { billing_month: localBillingMonth }
+      const matchKeys = records.map((r) => r.match_key).filter(Boolean)
+      if (matchKeys.length > 0) body.match_keys = matchKeys
+      const result = await apiPost('/api/payment/execute', body)
       setBatch(result)
       setPhase('success')
       if (onSuccess) onSuccess()
@@ -102,10 +106,19 @@ export default function PaymentModal({
             >
               ยืนยันการจ่ายเงิน
             </h2>
-            <p className="mb-4 text-sm text-muted-foreground">
-              คุณต้องการจ่ายค่าตอบแทนแพทย์สำหรับรอบบิล{' '}
-              <span className="font-semibold text-foreground">{formatBillingMonth(billingMonth)}</span> หรือไม่?
-            </p>
+            <div className="mb-4 flex items-center gap-3">
+              <label className="text-sm text-muted-foreground whitespace-nowrap">
+                รอบบิล
+              </label>
+              <div className="w-52">
+                <MonthCombobox
+                  value={localBillingMonth}
+                  onChange={setLocalBillingMonth}
+                  months={billingMonths}
+                  includeAll={false}
+                />
+              </div>
+            </div>
 
             <div className="mb-4 rounded-md bg-muted p-4">
               <div className="flex justify-between text-sm">
