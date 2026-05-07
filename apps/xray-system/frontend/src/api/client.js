@@ -5,7 +5,7 @@
 // callers don't have to plumb it through. Errors surface the API's
 // `detail` field verbatim so UI error states show the real cause.
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const AUTH_STORAGE_KEY = 'cusdc-xray-auth-v2'
 
 function storedToken() {

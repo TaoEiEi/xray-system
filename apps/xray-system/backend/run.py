@@ -33,7 +33,7 @@ def main() -> None:
         "app.main:app",
         host="0.0.0.0",
         port=8000,
-        reload=True,
+        reload=os.environ.get("APP_MODE", "dev") == "dev",
     )
 
 
